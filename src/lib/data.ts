@@ -1,9 +1,15 @@
-import type { FeatureCollection, LineString, MultiLineString } from "geojson";
+import type {
+  FeatureCollection,
+  LineString,
+  MultiLineString,
+} from "geojson";
+import { PLACE_BY_STREET_ID } from "./place-data";
 import type {
   HistoricalEra,
   StreetCategory,
   StreetFeature,
   StreetProperties,
+  ViewMode,
 } from "./types";
 
 export interface WFSFeatureProperties {
@@ -97,6 +103,7 @@ export function parseGeoJSON(
     const raw = feature.properties;
     const hasPerson = Boolean(raw.person?.trim());
     const isFemale = hasPerson ? raw.weiblich === "ja" : null;
+    const place = PLACE_BY_STREET_ID[raw.str_ident];
 
     // Explicitly recreate geometry to ensure proper structure
     const geometry: LineString | MultiLineString =
@@ -125,6 +132,11 @@ export function parseGeoJSON(
         isFemale,
         category: hasPerson ? categorizeStreet(raw.zusatz) : null,
         era: hasPerson ? classifyEra(parseYear(raw.gest)) : null,
+        placeName: place?.place ?? null,
+        placeGroup: place?.group ?? null,
+        placeKind: place?.kind ?? null,
+        placeClassificationMethod: place?.classificationMethod ?? null,
+        placeClassificationConfidence: place?.classificationConfidence ?? null,
       },
     };
   });
@@ -132,15 +144,40 @@ export function parseGeoJSON(
   return { type: "FeatureCollection", features };
 }
 
+const DESCRIPTIVE_LOCATION_NAME =
+  /^(am|an (der|dem|den)|auf (der|dem|den)|bei(m| (der|dem|den))?|im|in (der|dem|den)|zum|zur|hinter( (der|dem|den))?|vor( (der|dem|den))?|über( (der|dem|den))?|unter( (der|dem|den))?|zwischen|gegenüber|entlang|durch)(\s|$)/i;
+
+export function isUnclassifiedStreet(street: StreetProperties): boolean {
+  return (
+    !street.person &&
+    !street.placeGroup &&
+    !DESCRIPTIVE_LOCATION_NAME.test(street.name)
+  );
+}
+
 export function filterFeatures(
   data: FeatureCollection<LineString | MultiLineString, StreetProperties>,
   showAllStreets: boolean,
+  viewMode: ViewMode,
   genderFilter: "all" | "female" | "male",
   categoryFilter: StreetCategory | "all",
   eraFilter: HistoricalEra | "all",
+  placeFilters: string[],
 ): FeatureCollection<LineString | MultiLineString, StreetProperties> {
   const filtered = data.features.filter((feature) => {
-    const { person, isFemale, category, era } = feature.properties;
+    const { person, isFemale, category, era, placeGroup } = feature.properties;
+
+    if (viewMode === "place") {
+      if (!showAllStreets && !placeGroup) return false;
+      if (placeFilters.length > 0 && !placeFilters.includes(placeGroup ?? "")) {
+        return false;
+      }
+      return true;
+    }
+
+    if (viewMode === "unclassified") {
+      return isUnclassifiedStreet(feature.properties);
+    }
 
     if (!showAllStreets && !person) return false;
 

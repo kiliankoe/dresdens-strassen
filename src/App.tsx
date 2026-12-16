@@ -6,7 +6,12 @@ import { AboutModal } from "./components/AboutModal";
 import { InfoPanel } from "./components/InfoPanel";
 import { Legend } from "./components/Legend";
 import { Map } from "./components/Map";
-import { filterFeatures, parseGeoJSON, type WFSGeoJSON } from "./lib/data";
+import {
+  filterFeatures,
+  isUnclassifiedStreet,
+  parseGeoJSON,
+  type WFSGeoJSON,
+} from "./lib/data";
 import type {
   FilterState,
   HistoricalEra,
@@ -28,6 +33,7 @@ function App() {
     genderFilter: "all",
     categoryFilter: "all",
     eraFilter: "all",
+    placeFilters: [],
   });
 
   const [selectedStreet, setSelectedStreet] = useState<StreetProperties | null>(
@@ -46,9 +52,11 @@ function App() {
     return filterFeatures(
       allData,
       filters.showAllStreets,
+      filters.viewMode,
       filters.genderFilter,
       filters.categoryFilter,
       filters.eraFilter,
+      filters.placeFilters,
     );
   }, [allData, filters]);
 
@@ -140,11 +148,36 @@ function App() {
     }
   }, [categoryCounts, filters.categoryFilter]);
 
+  const placeCounts = useMemo(() => {
+    if (!allData) return {} as Record<string, number>;
+
+    const counts: Record<string, number> = {};
+    for (const feature of allData.features) {
+      const { placeGroup } = feature.properties;
+      if (placeGroup) counts[placeGroup] = (counts[placeGroup] ?? 0) + 1;
+    }
+
+    return counts;
+  }, [allData]);
+
+  const placeGroups = useMemo(() => Object.keys(placeCounts), [placeCounts]);
+
+  const unclassifiedCount = useMemo(
+    () =>
+      allData
+        ? allData.features.filter((feature) =>
+            isUnclassifiedStreet(feature.properties),
+          ).length
+        : 0,
+    [allData],
+  );
+
   useEffect(() => {
     if (filters.eraFilter !== "all" && eraCounts[filters.eraFilter] === 0) {
       setFilters((f) => ({ ...f, eraFilter: "all" }));
     }
   }, [eraCounts, filters.eraFilter]);
+
 
   const handleStreetClick = (properties: StreetProperties | null) => {
     setSelectedStreet(properties);
@@ -169,6 +202,7 @@ function App() {
         onStreetClick={handleStreetClick}
         selectedStreetId={selectedStreet?.strIdent ?? null}
         viewMode={filters.viewMode}
+        placeGroups={placeGroups}
       />
       <Legend
         filters={filters}
@@ -176,6 +210,8 @@ function App() {
         stats={stats}
         categoryCounts={categoryCounts}
         eraCounts={eraCounts}
+        placeCounts={placeCounts}
+        unclassifiedCount={unclassifiedCount}
         onAboutClick={() => setIsAboutOpen(true)}
       />
       <InfoPanel street={selectedStreet} onClose={handleCloseInfo} />

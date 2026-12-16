@@ -3,17 +3,19 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection, LineString, MultiLineString } from "geojson";
 import type { StreetProperties, ViewMode } from "../lib/types";
-import { COLORS, ERA_COLORS } from "../lib/types";
+import { COLORS, ERA_COLORS, getPlaceGroupColor } from "../lib/types";
 
 interface MapProps {
   data: FeatureCollection<LineString | MultiLineString, StreetProperties>;
   onStreetClick: (properties: StreetProperties | null) => void;
   selectedStreetId: string | null;
   viewMode: ViewMode;
+  placeGroups: string[];
 }
 
 function getLineColorExpression(
   viewMode: ViewMode,
+  placeGroups: string[],
 ): maplibregl.ExpressionSpecification {
   if (viewMode === "gender") {
     return [
@@ -24,6 +26,19 @@ function getLineColorExpression(
       COLORS.male,
       COLORS.neutral,
     ];
+  }
+
+  if (viewMode === "place") {
+    return [
+      "match",
+      ["get", "placeGroup"],
+      ...placeGroups.flatMap((group) => [group, getPlaceGroupColor(group)]),
+      COLORS.neutral,
+    ] as unknown as maplibregl.ExpressionSpecification;
+  }
+
+  if (viewMode === "unclassified") {
+    return ["literal", COLORS.neutral];
   }
 
   return [
@@ -63,6 +78,7 @@ export function Map({
   onStreetClick,
   selectedStreetId,
   viewMode,
+  placeGroups,
 }: MapProps) {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -121,7 +137,7 @@ export function Map({
           "line-cap": "round",
         },
         paint: {
-          "line-color": getLineColorExpression(viewMode),
+          "line-color": getLineColorExpression(viewMode, placeGroups),
           "line-width": 4,
           "line-opacity": 0.85,
         },
@@ -201,9 +217,9 @@ export function Map({
     map.current.setPaintProperty(
       "streets-line",
       "line-color",
-      getLineColorExpression(viewMode),
+      getLineColorExpression(viewMode, placeGroups),
     );
-  }, [viewMode]);
+  }, [viewMode, placeGroups]);
 
   return <div ref={mapContainer} className="map-container" />;
 }

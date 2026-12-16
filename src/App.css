@@ -92,6 +92,11 @@
   gap: 0.375rem;
 }
 
+.legend-description {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
 .legend-option {
   display: flex;
   align-items: center;
@@ -161,6 +166,7 @@
 /* View Mode Toggle */
 .legend-toggle-group {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
   background: #f3f4f6;
   padding: 0.25rem;
