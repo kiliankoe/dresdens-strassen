@@ -148,19 +148,38 @@ function App() {
     }
   }, [categoryCounts, filters.categoryFilter]);
 
-  const placeCounts = useMemo(() => {
+  const germanyCounts = useMemo(() => {
     if (!allData) return {} as Record<string, number>;
 
     const counts: Record<string, number> = {};
     for (const feature of allData.features) {
-      const { placeGroup } = feature.properties;
-      if (placeGroup) counts[placeGroup] = (counts[placeGroup] ?? 0) + 1;
+      const { placeGroup, placeKind } = feature.properties;
+      if (placeGroup && (placeKind === "bundesland" || placeKind === "city")) {
+        counts[placeGroup] = (counts[placeGroup] ?? 0) + 1;
+      }
     }
 
     return counts;
   }, [allData]);
 
-  const placeGroups = useMemo(() => Object.keys(placeCounts), [placeCounts]);
+  const foreignCounts = useMemo(() => {
+    if (!allData) return {} as Record<string, number>;
+
+    const counts: Record<string, number> = {};
+    for (const feature of allData.features) {
+      const { placeGroup, placeKind } = feature.properties;
+      if (placeGroup && placeKind === "country") {
+        counts[placeGroup] = (counts[placeGroup] ?? 0) + 1;
+      }
+    }
+
+    return counts;
+  }, [allData]);
+
+  const placeGroups = useMemo(
+    () => [...new Set([...Object.keys(germanyCounts), ...Object.keys(foreignCounts)])],
+    [foreignCounts, germanyCounts],
+  );
 
   const unclassifiedCount = useMemo(
     () =>
@@ -177,7 +196,6 @@ function App() {
       setFilters((f) => ({ ...f, eraFilter: "all" }));
     }
   }, [eraCounts, filters.eraFilter]);
-
 
   const handleStreetClick = (properties: StreetProperties | null) => {
     setSelectedStreet(properties);
@@ -210,7 +228,8 @@ function App() {
         stats={stats}
         categoryCounts={categoryCounts}
         eraCounts={eraCounts}
-        placeCounts={placeCounts}
+        germanyCounts={germanyCounts}
+        foreignCounts={foreignCounts}
         unclassifiedCount={unclassifiedCount}
         onAboutClick={() => setIsAboutOpen(true)}
       />

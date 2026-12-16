@@ -25,7 +25,8 @@ interface LegendProps {
   };
   categoryCounts: Record<StreetCategory, number>;
   eraCounts: Record<HistoricalEra, number>;
-  placeCounts: Record<string, number>;
+  germanyCounts: Record<string, number>;
+  foreignCounts: Record<string, number>;
   unclassifiedCount: number;
   onAboutClick: () => void;
 }
@@ -41,7 +42,8 @@ export function Legend({
   stats,
   categoryCounts,
   eraCounts,
-  placeCounts,
+  germanyCounts,
+  foreignCounts,
   unclassifiedCount,
   onAboutClick,
 }: LegendProps) {
@@ -70,16 +72,28 @@ export function Legend({
       }));
   }, [eraCounts]);
 
-  const sortedPlaceGroups = useMemo(
+  const sortedGermanyGroups = useMemo(
     () =>
-      Object.entries(placeCounts)
+      Object.entries(germanyCounts)
         .filter(([, count]) => count > 0)
         .sort(
           ([firstGroup, firstCount], [secondGroup, secondCount]) =>
             secondCount - firstCount ||
             firstGroup.localeCompare(secondGroup, "de"),
         ),
-    [placeCounts],
+    [germanyCounts],
+  );
+
+  const sortedForeignGroups = useMemo(
+    () =>
+      Object.entries(foreignCounts)
+        .filter(([, count]) => count > 0)
+        .sort(
+          ([firstGroup, firstCount], [secondGroup, secondCount]) =>
+            secondCount - firstCount ||
+            firstGroup.localeCompare(secondGroup, "de"),
+        ),
+    [foreignCounts],
   );
 
   const handleViewModeChange = (mode: ViewMode) => {
@@ -88,11 +102,15 @@ export function Legend({
       viewMode: mode,
       genderFilter: mode === "gender" ? filters.genderFilter : "all",
       categoryFilter:
-        mode === "place" || mode === "unclassified"
+        mode === "germany" || mode === "foreign" || mode === "unclassified"
           ? "all"
           : filters.categoryFilter,
       eraFilter: mode === "era" ? filters.eraFilter : "all",
-      placeFilters: mode === "place" ? filters.placeFilters : [],
+      placeFilters:
+        (mode === "germany" || mode === "foreign") &&
+        mode === filters.viewMode
+          ? filters.placeFilters
+          : [],
       showAllStreets: mode === "unclassified" ? false : filters.showAllStreets,
     });
   };
@@ -156,10 +174,17 @@ export function Legend({
               </button>
               <button
                 type="button"
-                className={`toggle-button ${filters.viewMode === "place" ? "active" : ""}`}
-                onClick={() => handleViewModeChange("place")}
+                className={`toggle-button ${filters.viewMode === "germany" ? "active" : ""}`}
+                onClick={() => handleViewModeChange("germany")}
               >
-                Herkunft
+                Deutschland
+              </button>
+              <button
+                type="button"
+                className={`toggle-button ${filters.viewMode === "foreign" ? "active" : ""}`}
+                onClick={() => handleViewModeChange("foreign")}
+              >
+                Europa
               </button>
               <button
                 type="button"
@@ -248,9 +273,9 @@ export function Legend({
                 ))}
               </div>
             </section>
-          ) : filters.viewMode === "place" ? (
+          ) : filters.viewMode === "germany" ? (
             <section className="legend-section">
-              <h3>Herkunft</h3>
+              <h3>Deutschland</h3>
               <div className="legend-options">
                 <label className="legend-option">
                   <input
@@ -260,7 +285,37 @@ export function Legend({
                   />
                   <span>Alle</span>
                 </label>
-                {sortedPlaceGroups.map(([group, count]) => (
+                {sortedGermanyGroups.map(([group, count]) => (
+                  <label key={group} className="legend-option">
+                    <input
+                      type="checkbox"
+                      checked={filters.placeFilters.includes(group)}
+                      onChange={() => handlePlaceChange(group)}
+                    />
+                    <span
+                      className="color-indicator"
+                      style={{ backgroundColor: getPlaceGroupColor(group) }}
+                    />
+                    <span>
+                      {group} <span className="count">({count})</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </section>
+          ) : filters.viewMode === "foreign" ? (
+            <section className="legend-section">
+              <h3>Europa</h3>
+              <div className="legend-options">
+                <label className="legend-option">
+                  <input
+                    type="checkbox"
+                    checked={filters.placeFilters.length === 0}
+                    onChange={handleAllPlacesChange}
+                  />
+                  <span>Alle</span>
+                </label>
+                {sortedForeignGroups.map(([group, count]) => (
                   <label key={group} className="legend-option">
                     <input
                       type="checkbox"
@@ -287,7 +342,8 @@ export function Legend({
             </section>
           )}
 
-          {filters.viewMode !== "place" &&
+          {filters.viewMode !== "germany" &&
+            filters.viewMode !== "foreign" &&
             filters.viewMode !== "unclassified" && (
             <section className="legend-section">
               <h3>Kategorie</h3>

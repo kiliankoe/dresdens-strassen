@@ -165,11 +165,21 @@ export function filterFeatures(
   placeFilters: string[],
 ): FeatureCollection<LineString | MultiLineString, StreetProperties> {
   const filtered = data.features.filter((feature) => {
-    const { person, isFemale, category, era, placeGroup } = feature.properties;
+    const { person, isFemale, category, era, placeGroup, placeKind } =
+      feature.properties;
 
-    if (viewMode === "place") {
-      if (!showAllStreets && !placeGroup) return false;
-      if (placeFilters.length > 0 && !placeFilters.includes(placeGroup ?? "")) {
+    if (viewMode === "germany" || viewMode === "foreign") {
+      const isInActivePlaceTaxonomy =
+        viewMode === "germany"
+          ? placeKind === "bundesland" || placeKind === "city"
+          : placeKind === "country";
+
+      if (!showAllStreets && !isInActivePlaceTaxonomy) return false;
+      if (
+        isInActivePlaceTaxonomy &&
+        placeFilters.length > 0 &&
+        !placeFilters.includes(placeGroup ?? "")
+      ) {
         return false;
       }
       return true;

@@ -27,6 +27,12 @@ const dresden = (place: string): PlaceReference => ({
   kind: "city",
 });
 
+const foreignTown = (place: string, country: string): PlaceReference => ({
+  place,
+  group: country,
+  kind: "country",
+});
+
 /**
  * Curated place references keyed by the stable Dresden WFS street identifier.
  * German places are grouped by their Bundesland. Add foreign places by country.
@@ -483,6 +489,21 @@ const PLACE_REFERENCES: Record<string, PlaceReference> = {
   "14455": dresden("Gompitz"),
   "14470": dresden("Pennrich"),
   "14524": dresden("Pennrich"),
+
+  // Obvious foreign town references, grouped by current country.
+  "00005": foreignTown("Wien", "Österreich"),
+  "00008": foreignTown("Straßburg", "Frankreich"),
+  "00090": foreignTown("Sankt Petersburg", "Russland"),
+  "00105": foreignTown("Prag", "Tschechien"),
+  "00173": foreignTown("Breslau", "Polen"),
+  "00200": foreignTown("Budapest", "Ungarn"),
+  "09053": foreignTown("Bodenbach", "Tschechien"),
+  "09115": foreignTown("Salzburg", "Österreich"),
+  "09155": foreignTown("Ljubljana", "Slowenien"),
+  "10004": foreignTown("Teplitz", "Tschechien"),
+  "10008": foreignTown("Wien", "Österreich"),
+  "10061": foreignTown("Tetschen", "Tschechien"),
+  "14209": foreignTown("Coventry", "Vereinigtes Königreich"),
 };
 
 export const PLACE_BY_STREET_ID = Object.fromEntries(

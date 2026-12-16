@@ -28,7 +28,7 @@ function getLineColorExpression(
     ];
   }
 
-  if (viewMode === "place") {
+  if (viewMode === "germany" || viewMode === "foreign") {
     return [
       "match",
       ["get", "placeGroup"],

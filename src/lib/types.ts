@@ -35,7 +35,12 @@ export type StreetCategory =
   | "antifaschist"
   | "andere";
 
-export type ViewMode = "gender" | "era" | "place" | "unclassified";
+export type ViewMode =
+  | "gender"
+  | "era"
+  | "germany"
+  | "foreign"
+  | "unclassified";
 
 export type PlaceClassificationMethod =
   | "street-name-inference"
