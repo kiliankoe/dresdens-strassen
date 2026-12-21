@@ -33,10 +33,8 @@ export function LineageDialog() {
         <h1>Danksagung</h1>
 
         <p>
-				  Danke an{" "}
-					<a href="@kilian@chaos.social"> kilian
-					</a>{" "}
-					für die Inspiration.
+          Danke an <a href="https://chaos.social/@kilian">kilian</a> für die
+          Inspiration.
         </p>
         <p>
           <a

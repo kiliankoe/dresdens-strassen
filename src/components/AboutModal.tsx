@@ -30,9 +30,9 @@ export function AboutModal({
         <h1>Über das Projekt</h1>
 
         <p>
-          Das hier ist ein Projekt von <a href="https://kilian.io">Kilian</a>.
-          Ich war neugierig, wie viele von Leipzigs Straßen nach Personen
-          benannt sind.
+          Das hier ist ein Projekt von{" "}
+          <a href="https://github.com/technocidal">technocidal</a>. Ich war
+          neugierig, wie viele von Leipzigs Straßen nach Personen benannt sind.
         </p>
 
         <p>
