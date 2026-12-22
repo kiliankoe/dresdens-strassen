@@ -144,6 +144,7 @@ export function parseGeoJSON(
         placeKind: place?.kind ?? null,
         placeClassificationMethod: place?.classificationMethod ?? null,
         placeClassificationConfidence: place?.classificationConfidence ?? null,
+        placeEvidence: place?.evidence ?? null,
         animal: animal?.animal ?? null,
         animalGroup: animal?.group ?? null,
         animalClassificationMethod: animal?.classificationMethod ?? null,

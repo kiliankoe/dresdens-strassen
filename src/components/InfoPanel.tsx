@@ -1,12 +1,6 @@
+import { getSourceLabel, getStreetTriviaLink } from "../lib/street-links";
 import type { StreetProperties } from "../lib/types";
-import {
-  CATEGORY_LABELS,
-  COLORS,
-  ERA_COLORS,
-  ERA_LABELS,
-  PLACE_CLASSIFICATION_CONFIDENCE_LABELS,
-  PLACE_CLASSIFICATION_METHOD_LABELS,
-} from "../lib/types";
+import { CATEGORY_LABELS, COLORS, ERA_COLORS, ERA_LABELS } from "../lib/types";
 
 interface InfoPanelProps {
   street: StreetProperties | null;
@@ -16,6 +10,7 @@ interface InfoPanelProps {
 export function InfoPanel({ street, onClose }: InfoPanelProps) {
   if (!street) return null;
 
+  const triviaLink = getStreetTriviaLink(street);
   const genderColor =
     street.isFemale === true
       ? COLORS.female
@@ -41,6 +36,16 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
       </button>
 
       <h2 className="info-panel-title">{street.name}</h2>
+      <p className="info-panel-trivia">
+        <a
+          href={triviaLink.url}
+          title={triviaLink.title}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {triviaLink.label}
+        </a>
+      </p>
 
       {street.person && (
         <div className="info-panel-person">
@@ -88,102 +93,57 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
       )}
 
       {street.placeName && street.placeGroup && (
-        <p className="info-panel-description">
-          Namensort: {street.placeName} · {street.placeGroup}
-          {street.placeClassificationMethod &&
-            street.placeClassificationConfidence && (
-              <>
-                <br />
-                Zuordnung: {" "}
-                {
-                  PLACE_CLASSIFICATION_METHOD_LABELS[
-                    street.placeClassificationMethod
-                  ]
-                }{" "}
-                ({" "}
-                {
-                  PLACE_CLASSIFICATION_CONFIDENCE_LABELS[
-                    street.placeClassificationConfidence
-                  ]
-                }
-                )
-              </>
-            )}
-        </p>
+        <div className="info-panel-place">
+          <p className="info-panel-description">
+            Namensort: {street.placeName} · {street.placeGroup}
+
+          </p>
+          {street.placeEvidence && (
+            <section className="info-panel-evidence">
+              <h3>
+                {street.placeEvidence.assessment === "documented"
+                  ? "Belege zur Zuordnung"
+                  : "Quellen und Unsicherheit"}
+              </h3>
+              <ul>
+                {street.placeEvidence.sources.map((source) => (
+                  <li key={source.url}>
+                    <a
+                      href={source.url}
+                      title={source.title}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {getSourceLabel(source.url)}
+                    </a>
+                    <p>{source.note}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       )}
 
       {street.animal && street.animalGroup && (
         <p className="info-panel-description">
           Tier: {street.animal} · {street.animalGroup}
-          {street.animalClassificationMethod &&
-            street.animalClassificationConfidence && (
-              <>
-                <br />
-                Zuordnung: {" "}
-                {
-                  PLACE_CLASSIFICATION_METHOD_LABELS[
-                    street.animalClassificationMethod
-                  ]
-                }{" "}
-                ({" "}
-                {
-                  PLACE_CLASSIFICATION_CONFIDENCE_LABELS[
-                    street.animalClassificationConfidence
-                  ]
-                }
-                )
-              </>
-            )}
         </p>
       )}
 
       {street.plant && street.plantGroup && (
         <p className="info-panel-description">
           Pflanze: {street.plant} · {street.plantGroup}
-          {street.plantClassificationMethod &&
-            street.plantClassificationConfidence && (
-              <>
-                <br />
-                Zuordnung: {" "}
-                {
-                  PLACE_CLASSIFICATION_METHOD_LABELS[
-                    street.plantClassificationMethod
-                  ]
-                }{" "}
-                ({" "}
-                {
-                  PLACE_CLASSIFICATION_CONFIDENCE_LABELS[
-                    street.plantClassificationConfidence
-                  ]
-                }
-                )
-              </>
-            )}
         </p>
       )}
 
       {street.villageName && (
         <p className="info-panel-description">
           Alter Dorfkern: {street.villageName}
-          {street.villageClassificationMethod &&
-            street.villageClassificationConfidence && (
-              <>
-                <br />
-                Zuordnung:{" "}
-                {
-                  PLACE_CLASSIFICATION_METHOD_LABELS[
-                    street.villageClassificationMethod
-                  ]
-                }{" "}
-                ({PLACE_CLASSIFICATION_CONFIDENCE_LABELS[
-                  street.villageClassificationConfidence
-                ]})
-              </>
-            )}
         </p>
       )}
 
-      {!street.person && (
+      {!street.person && !street.placeName && (
         <p className="info-panel-no-person">
           Diese Straße ist nicht nach einer Person benannt.
         </p>
