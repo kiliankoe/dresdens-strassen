@@ -1,5 +1,12 @@
 import type { FeatureCollection, LineString, MultiLineString } from "geojson";
-import { useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type SetStateAction,
+} from "react";
 import streetDataUrl from "../data/streets.json?url";
 import "./App.css";
 import { AboutModal } from "./components/AboutModal";
@@ -18,6 +25,13 @@ import type {
   StreetCategory,
   StreetProperties,
 } from "./lib/types";
+import {
+  getActiveFilters,
+  getUrlSelectionSnapshot,
+  readUrlSelection,
+  subscribeToUrlSelection,
+  updateUrlSelection,
+} from "./lib/url-selection";
 
 type StreetData = FeatureCollection<
   LineString | MultiLineString,
@@ -28,18 +42,34 @@ function App() {
   const [allData, setAllData] = useState<StreetData | null>(null);
   const [loadError, setLoadError] = useState(false);
 
-  const [filters, setFilters] = useState<FilterState>({
-    showAllStreets: false,
-    viewMode: "gender",
-    genderFilter: "all",
-    categoryFilters: [],
-    eraFilter: "all",
-    placeFilters: [],
-    natureFilters: [],
-  });
-
-  const [selectedStreet, setSelectedStreet] = useState<StreetProperties | null>(
-    null,
+  const search = useSyncExternalStore(
+    subscribeToUrlSelection,
+    getUrlSelectionSnapshot,
+    () => "",
+  );
+  const { filters: urlFilters, streetId } = useMemo(
+    () => readUrlSelection(search),
+    [search],
+  );
+  const filters = useMemo(() => getActiveFilters(urlFilters), [urlFilters]);
+  const setFilters = useCallback(
+    (next: SetStateAction<FilterState>, replace = false) => {
+      updateUrlSelection(
+        (current) => ({
+          ...current,
+          filters: typeof next === "function" ? next(current.filters) : next,
+        }),
+        replace,
+      );
+    },
+    [],
+  );
+  const selectedStreet = useMemo(
+    () =>
+      allData?.features.find(
+        (feature) => feature.properties.strIdent === streetId,
+      )?.properties ?? null,
+    [allData, streetId],
   );
 
   const [isAboutOpen, setIsAboutOpen] = useState(false);
@@ -163,13 +193,17 @@ function App() {
   }, [allData, filters.genderFilter, filters.categoryFilters]);
 
   useEffect(() => {
+    if (!allData || getUrlSelectionSnapshot() !== search) return;
     const categoryFilters = filters.categoryFilters.filter(
       (category) => categoryCounts[category] > 0,
     );
+    // Recount after dropping categories before deciding whether to reset the era.
     if (categoryFilters.length !== filters.categoryFilters.length) {
-      setFilters((f) => ({ ...f, categoryFilters }));
+      setFilters((f) => ({ ...f, categoryFilters }), true);
+    } else if (filters.eraFilter !== "all" && eraCounts[filters.eraFilter] === 0) {
+      setFilters((f) => ({ ...f, eraFilter: "all" }), true);
     }
-  }, [categoryCounts, filters.categoryFilters]);
+  }, [allData, search, categoryCounts, eraCounts, filters, setFilters]);
 
   const germanyCounts = useMemo(() => {
     if (!allData) return {} as Record<string, number>;
@@ -233,18 +267,16 @@ function App() {
     };
   }, [allData]);
 
-  useEffect(() => {
-    if (filters.eraFilter !== "all" && eraCounts[filters.eraFilter] === 0) {
-      setFilters((f) => ({ ...f, eraFilter: "all" }));
-    }
-  }, [eraCounts, filters.eraFilter]);
 
   const handleStreetClick = (properties: StreetProperties | null) => {
-    setSelectedStreet(properties);
+    updateUrlSelection((current) => ({
+      ...current,
+      streetId: properties?.strIdent ?? null,
+    }));
   };
 
   const handleCloseInfo = () => {
-    setSelectedStreet(null);
+    handleStreetClick(null);
   };
 
   if (loadError) {
