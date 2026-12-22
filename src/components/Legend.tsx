@@ -1,4 +1,11 @@
 import { useMemo, useState } from "react";
+import {
+  PROTECTED_VILLAGE_NAMES,
+  VILLAGE_BOUNDARY_ATTRIBUTION,
+  VILLAGE_BOUNDARY_COLOR,
+  VILLAGE_BOUNDARY_LICENSE_URL,
+  VILLAGE_BOUNDARY_SOURCE_PAGE,
+} from "../lib/village-boundaries";
 import type {
   FilterState,
   HistoricalEra,
@@ -487,6 +494,44 @@ export function Legend({
                   ? "Straßen an alten Dorfkernen"
                   : "Straßen ohne Zuordnung"}
               </p>
+              {isVillageView && (
+                <div className="legend-boundary-note">
+                  <p className="legend-boundary-key">
+                    <span
+                      className="legend-boundary-swatch"
+                      style={{ borderColor: VILLAGE_BOUNDARY_COLOR }}
+                      aria-hidden="true"
+                    />
+                    Geschützter Dorfkern
+                  </p>
+                  <p className="legend-description">
+                    Schutzgebietsgrenzen für {PROTECTED_VILLAGE_NAMES.size} der{" "}
+                    {villageStreets.length} Dorfkerne, keine historischen Ortsgrenzen.
+                    Nicht zugeordnete Dorfkerne bleiben ohne Umriss.
+                    Bei Straßenauswahl wird der zugehörige Umriss rot hervorgehoben.
+                  </p>
+                  <p className="legend-boundary-source">
+                    Quelle:{" "}
+                    <a
+                      href={VILLAGE_BOUNDARY_SOURCE_PAGE}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={VILLAGE_BOUNDARY_ATTRIBUTION}
+                    >
+                      Landeshauptstadt Dresden, Erhaltungssatzungen
+                    </a>{" "}
+                    ·{" "}
+                    <a
+                      href={VILLAGE_BOUNDARY_LICENSE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      dl-de/by-2-0
+                    </a>{" "}
+                    (bearbeitete Auswahl)
+                  </p>
+                </div>
+              )}
               <div
                 className="unclassified-street-list"
                 aria-label={
