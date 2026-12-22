@@ -6,6 +6,7 @@ import type {
 import { ANIMAL_BY_STREET_ID } from "./animal-data";
 import { PLACE_BY_STREET_ID } from "./place-data";
 import { PLANT_BY_STREET_ID } from "./plant-data";
+import { VILLAGE_BY_STREET_ID } from "./village-data";
 import type {
   HistoricalEra,
   StreetCategory,
@@ -109,6 +110,7 @@ export function parseGeoJSON(
     const place = PLACE_BY_STREET_ID[raw.str_ident];
     const animal = ANIMAL_BY_STREET_ID[raw.str_ident];
     const plant = PLANT_BY_STREET_ID[raw.str_ident];
+    const village = VILLAGE_BY_STREET_ID[raw.str_ident];
 
     // Explicitly recreate geometry to ensure proper structure
     const geometry: LineString | MultiLineString =
@@ -151,6 +153,9 @@ export function parseGeoJSON(
         plantClassificationMethod: plant?.classificationMethod ?? null,
         plantClassificationConfidence: plant?.classificationConfidence ?? null,
         natureGroup: animal?.group ?? plant?.group ?? null,
+        villageName: village?.village ?? null,
+        villageClassificationMethod: village?.classificationMethod ?? null,
+        villageClassificationConfidence: village?.classificationConfidence ?? null,
       },
     };
   });
@@ -167,6 +172,7 @@ export function isUnclassifiedStreet(street: StreetProperties): boolean {
     !street.placeGroup &&
     !street.animal &&
     !street.plant &&
+    !street.villageName &&
     !DESCRIPTIVE_LOCATION_NAME.test(street.name)
   );
 }
@@ -215,6 +221,10 @@ export function filterFeatures(
         return false;
       }
       return true;
+    }
+
+    if (viewMode === "villages") {
+      return Boolean(feature.properties.villageName);
     }
 
     if (viewMode === "unclassified") {

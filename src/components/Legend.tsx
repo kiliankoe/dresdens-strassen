@@ -31,6 +31,7 @@ interface LegendProps {
   foreignCounts: Record<string, number>;
   natureCounts: Record<string, number>;
   unclassifiedStreets: StreetProperties[];
+  villageStreets: StreetProperties[];
   selectedStreetId: string | null;
   onStreetSelect: (street: StreetProperties) => void;
   onAboutClick: () => void;
@@ -51,11 +52,14 @@ export function Legend({
   foreignCounts,
   natureCounts,
   unclassifiedStreets,
+  villageStreets,
   selectedStreetId,
   onStreetSelect,
   onAboutClick,
 }: LegendProps) {
   const [isExpanded, setIsExpanded] = useState(getInitialExpandedState);
+  const isVillageView = filters.viewMode === "villages";
+  const listedStreets = isVillageView ? villageStreets : unclassifiedStreets;
 
   const sortedCategories = useMemo(() => {
     return Object.entries(CATEGORY_LABELS)
@@ -143,11 +147,7 @@ export function Legend({
       viewMode: mode,
       genderFilter: mode === "gender" ? filters.genderFilter : "all",
       categoryFilters:
-        mode === "germany" ||
-        mode === "foreign" ||
-        mode === "nature" || mode === "unclassified"
-          ? []
-          : filters.categoryFilters,
+        mode === "gender" || mode === "era" ? filters.categoryFilters : [],
       eraFilter: mode === "era" ? filters.eraFilter : "all",
       placeFilters:
         (mode === "germany" || mode === "foreign") &&
@@ -159,7 +159,8 @@ export function Legend({
           ? filters.natureFilters
           : [],
       showAllStreets:
-        mode === "unclassified" || mode === "nature" ? false
+        mode === "unclassified" || mode === "nature" || mode === "villages"
+          ? false
           : filters.showAllStreets,
     });
   };
@@ -262,7 +263,7 @@ export function Legend({
             </div>
             <details className="legend-more">
               <summary
-                className={`toggle-button ${filters.viewMode === "nature" || filters.viewMode === "unclassified" ? "active" : ""}`}
+                className={`toggle-button ${filters.viewMode === "nature" || isVillageView || filters.viewMode === "unclassified" ? "active" : ""}`}
               >
                 Mehr
               </summary>
@@ -273,6 +274,13 @@ export function Legend({
                   onClick={() => handleViewModeChange("nature")}
                 >
                   Tiere & Pflanzen
+                </button>
+                <button
+                  type="button"
+                  className={`toggle-button ${isVillageView ? "active" : ""}`}
+                  onClick={() => handleViewModeChange("villages")}
+                >
+                  Alte Dorfkerne
                 </button>
                 <button
                   type="button"
@@ -464,15 +472,30 @@ export function Legend({
             </section>
           ) : (
             <section className="legend-section">
-              <h3>Unklassifiziert</h3>
+              <h3>{isVillageView ? "Alte Dorfkerne" : "Unklassifiziert"}</h3>
               <p className="legend-description">
-                {unclassifiedStreets.length} Straßen ohne Zuordnung
+                {isVillageView && (
+                  <span
+                    className="color-indicator"
+                    style={{
+                      backgroundColor: getPlaceGroupColor("Alte Dorfkerne"),
+                    }}
+                  />
+                )}
+                {listedStreets.length}{" "}
+                {isVillageView
+                  ? "Straßen an alten Dorfkernen"
+                  : "Straßen ohne Zuordnung"}
               </p>
               <div
                 className="unclassified-street-list"
-                aria-label="Unklassifizierte Straßen"
+                aria-label={
+                  isVillageView
+                    ? "Straßen an alten Dorfkernen"
+                    : "Unklassifizierte Straßen"
+                }
               >
-                {unclassifiedStreets.map((street) => (
+                {listedStreets.map((street) => (
                   <button
                     key={street.strIdent}
                     type="button"
@@ -492,6 +515,7 @@ export function Legend({
           {filters.viewMode !== "germany" &&
             filters.viewMode !== "foreign" &&
             filters.viewMode !== "nature" &&
+            filters.viewMode !== "villages" &&
             filters.viewMode !== "unclassified" && (
             <section className="legend-section">
               <h3>Kategorie</h3>
@@ -528,6 +552,7 @@ export function Legend({
 
           <section className="legend-section">
             {filters.viewMode !== "unclassified" &&
+              filters.viewMode !== "villages" &&
               filters.viewMode !== "nature" && (
               <label className="legend-option">
                 <input
