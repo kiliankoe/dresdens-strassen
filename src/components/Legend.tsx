@@ -268,9 +268,13 @@ export function Legend({
                 Europa
               </button>
             </div>
-            <details className="legend-more">
+            <details className="legend-more" open={isVillageView || undefined}>
               <summary
                 className={`toggle-button ${filters.viewMode === "nature" || isVillageView || filters.viewMode === "unclassified" ? "active" : ""}`}
+                aria-disabled={isVillageView || undefined}
+                onClick={(event) => {
+                  if (isVillageView) event.preventDefault();
+                }}
               >
                 Mehr
               </summary>
