@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "format:streets": "node --experimental-strip-types scripts/format-streets.ts",
-    "test": "node --experimental-strip-types --test scripts/format-streets.test.ts && vitest run scripts/place-data.test.ts"
+    "refresh:village-boundaries": "node --experimental-strip-types scripts/refresh-village-boundaries.ts",
+    "test": "node --experimental-strip-types --test scripts/format-streets.test.ts && vitest run scripts/place-data.test.ts scripts/village-boundaries.test.ts scripts/village-boundary-layer.test.ts"
   },
   "dependencies": {
     "maplibre-gl": "^5.15.0",
