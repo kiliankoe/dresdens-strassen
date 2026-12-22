@@ -3,13 +3,17 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "packageManager": "pnpm@10.26.2",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "format": "bunx biome format --write .",
-    "test": "bun test"
+    "format:streets": "node --experimental-strip-types scripts/format-streets.ts",
+    "test": "node --experimental-strip-types --test scripts/format-streets.test.ts"
   },
   "dependencies": {
     "maplibre-gl": "^5.15.0",
@@ -18,7 +22,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
-    "@types/bun": "^1.4.2",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",

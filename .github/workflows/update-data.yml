@@ -14,8 +14,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Fetch data from WFS
         run: |
@@ -45,7 +54,7 @@ jobs:
           echo "Validation passed"
 
       - name: Format
-        run: bun scripts/format-streets.ts data/streets.json
+        run: pnpm run format:streets -- data/streets.json
 
       - name: Check for changes
         id: changes

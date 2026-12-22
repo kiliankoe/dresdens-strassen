@@ -7,6 +7,10 @@
  * bury any real change. `str_ident` identifies a street across runs.
  */
 
+import { readFile, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
 interface StreetFeature {
   id?: number;
   geometry: { type: string; coordinates: unknown[] };
@@ -98,7 +102,10 @@ export function formatStreets(geojson: unknown): string {
   return `${serialize({ ...collection, features }, "")}\n`;
 }
 
-if (import.meta.main) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+) {
   const path = process.argv[2] ?? "data/streets.json";
-  await Bun.write(path, formatStreets(JSON.parse(await Bun.file(path).text())));
+  await writeFile(path, formatStreets(JSON.parse(await readFile(path, "utf8"))));
 }
