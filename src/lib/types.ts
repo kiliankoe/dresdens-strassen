@@ -17,6 +17,7 @@ export interface StreetProperties {
   placeKind: "bundesland" | "country" | "city" | null;
   placeClassificationMethod: PlaceClassificationMethod | null;
   placeClassificationConfidence: PlaceClassificationConfidence | null;
+  placeEvidence: PlaceEvidence | null;
   animal: string | null;
   animalGroup: string | null;
   animalClassificationMethod: PlaceClassificationMethod | null;
@@ -56,8 +57,20 @@ export type ViewMode =
   | "villages"
   | "unclassified";
 
+export interface PlaceEvidenceSource {
+  title: string;
+  url: string;
+  note: string;
+}
+
+export interface PlaceEvidence {
+  assessment: "documented" | "inference";
+  sources: PlaceEvidenceSource[];
+}
+
 export type PlaceClassificationMethod =
   | "street-name-inference"
+  | "source-backed"
   | "official-record";
 
 export type PlaceClassificationConfidence = "medium" | "high";
@@ -67,16 +80,10 @@ export const PLACE_CLASSIFICATION_METHOD_LABELS: Record<
   string
 > = {
   "street-name-inference": "Aus Straßenname abgeleitet",
+  "source-backed": "Durch Quelle belegt",
   "official-record": "Durch offizielle Quelle belegt",
 };
 
-export const PLACE_CLASSIFICATION_CONFIDENCE_LABELS: Record<
-  PlaceClassificationConfidence,
-  string
-> = {
-  medium: "mittlere Sicherheit",
-  high: "hohe Sicherheit",
-};
 
 export type HistoricalEra =
   | "medieval"
