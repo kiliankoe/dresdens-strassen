@@ -3,6 +3,7 @@ import type {
   FilterState,
   HistoricalEra,
   StreetCategory,
+  StreetProperties,
   ViewMode,
 } from "../lib/types";
 import {
@@ -28,7 +29,9 @@ interface LegendProps {
   germanyCounts: Record<string, number>;
   foreignCounts: Record<string, number>;
   natureCounts: Record<string, number>;
-  unclassifiedCount: number;
+  unclassifiedStreets: StreetProperties[];
+  selectedStreetId: string | null;
+  onStreetSelect: (street: StreetProperties) => void;
   onAboutClick: () => void;
 }
 
@@ -46,7 +49,9 @@ export function Legend({
   germanyCounts,
   foreignCounts,
   natureCounts,
-  unclassifiedCount,
+  unclassifiedStreets,
+  selectedStreetId,
+  onStreetSelect,
   onAboutClick,
 }: LegendProps) {
   const [isExpanded, setIsExpanded] = useState(getInitialExpandedState);
@@ -410,8 +415,26 @@ export function Legend({
             <section className="legend-section">
               <h3>Unklassifiziert</h3>
               <p className="legend-description">
-                {unclassifiedCount} Straßen ohne Personen- oder Ortszuordnung
+                {unclassifiedStreets.length} Straßen ohne Zuordnung
               </p>
+              <div
+                className="unclassified-street-list"
+                aria-label="Unklassifizierte Straßen"
+              >
+                {unclassifiedStreets.map((street) => (
+                  <button
+                    key={street.strIdent}
+                    type="button"
+                    className={`unclassified-street${
+                      selectedStreetId === street.strIdent ? " active" : ""
+                    }`}
+                    aria-pressed={selectedStreetId === street.strIdent}
+                    onClick={() => onStreetSelect(street)}
+                  >
+                    {street.name}
+                  </button>
+                ))}
+              </div>
             </section>
           )}
 

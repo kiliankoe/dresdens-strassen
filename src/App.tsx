@@ -197,13 +197,18 @@ function App() {
 
   const natureGroups = useMemo(() => Object.keys(natureCounts), [natureCounts]);
 
-  const unclassifiedCount = useMemo(
+  const unclassifiedStreets = useMemo(
     () =>
       allData
-        ? allData.features.filter((feature) =>
-            isUnclassifiedStreet(feature.properties),
-          ).length
-        : 0,
+        ? allData.features
+            .filter((feature) => isUnclassifiedStreet(feature.properties))
+            .map((feature) => feature.properties)
+            .sort(
+              (firstStreet, secondStreet) =>
+                firstStreet.name.localeCompare(secondStreet.name, "de") ||
+                firstStreet.strIdent.localeCompare(secondStreet.strIdent),
+            )
+        : [],
     [allData],
   );
 
@@ -248,7 +253,9 @@ function App() {
         germanyCounts={germanyCounts}
         foreignCounts={foreignCounts}
         natureCounts={natureCounts}
-        unclassifiedCount={unclassifiedCount}
+        unclassifiedStreets={unclassifiedStreets}
+        selectedStreetId={selectedStreet?.strIdent ?? null}
+        onStreetSelect={handleStreetClick}
         onAboutClick={() => setIsAboutOpen(true)}
       />
       <InfoPanel street={selectedStreet} onClose={handleCloseInfo} />

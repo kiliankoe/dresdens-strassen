@@ -97,6 +97,42 @@
   color: var(--color-text-secondary);
 }
 
+.unclassified-street-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 20rem;
+  margin-top: 0.75rem;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.unclassified-street {
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.unclassified-street:last-child {
+  border-bottom: 0;
+}
+
+.unclassified-street:hover,
+.unclassified-street.active {
+  background: #f3f4f6;
+}
+
+.unclassified-street:focus-visible {
+  outline: 2px solid var(--color-female);
+  outline-offset: -2px;
+}
+
 .legend-option {
   display: flex;
   align-items: center;
