@@ -112,6 +112,56 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
         </p>
       )}
 
+      {street.animal && street.animalGroup && (
+        <p className="info-panel-description">
+          Tier: {street.animal} · {street.animalGroup}
+          {street.animalClassificationMethod &&
+            street.animalClassificationConfidence && (
+              <>
+                <br />
+                Zuordnung: {" "}
+                {
+                  PLACE_CLASSIFICATION_METHOD_LABELS[
+                    street.animalClassificationMethod
+                  ]
+                }{" "}
+                ({" "}
+                {
+                  PLACE_CLASSIFICATION_CONFIDENCE_LABELS[
+                    street.animalClassificationConfidence
+                  ]
+                }
+                )
+              </>
+            )}
+        </p>
+      )}
+
+      {street.plant && street.plantGroup && (
+        <p className="info-panel-description">
+          Pflanze: {street.plant} · {street.plantGroup}
+          {street.plantClassificationMethod &&
+            street.plantClassificationConfidence && (
+              <>
+                <br />
+                Zuordnung: {" "}
+                {
+                  PLACE_CLASSIFICATION_METHOD_LABELS[
+                    street.plantClassificationMethod
+                  ]
+                }{" "}
+                ({" "}
+                {
+                  PLACE_CLASSIFICATION_CONFIDENCE_LABELS[
+                    street.plantClassificationConfidence
+                  ]
+                }
+                )
+              </>
+            )}
+        </p>
+      )}
+
       {!street.person && (
         <p className="info-panel-no-person">
           Diese Straße ist nicht nach einer Person benannt.

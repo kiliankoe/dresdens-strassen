@@ -11,11 +11,13 @@ interface MapProps {
   selectedStreetId: string | null;
   viewMode: ViewMode;
   placeGroups: string[];
+  natureGroups: string[];
 }
 
 function getLineColorExpression(
   viewMode: ViewMode,
   placeGroups: string[],
+  natureGroups: string[],
 ): maplibregl.ExpressionSpecification {
   if (viewMode === "gender") {
     return [
@@ -33,6 +35,15 @@ function getLineColorExpression(
       "match",
       ["get", "placeGroup"],
       ...placeGroups.flatMap((group) => [group, getPlaceGroupColor(group)]),
+      COLORS.neutral,
+    ] as unknown as maplibregl.ExpressionSpecification;
+  }
+
+  if (viewMode === "nature") {
+    return [
+      "match",
+      ["get", "natureGroup"],
+      ...natureGroups.flatMap((group) => [group, getPlaceGroupColor(group)]),
       COLORS.neutral,
     ] as unknown as maplibregl.ExpressionSpecification;
   }
@@ -79,6 +90,7 @@ export function Map({
   selectedStreetId,
   viewMode,
   placeGroups,
+  natureGroups,
 }: MapProps) {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -137,7 +149,11 @@ export function Map({
           "line-cap": "round",
         },
         paint: {
-          "line-color": getLineColorExpression(viewMode, placeGroups),
+          "line-color": getLineColorExpression(
+            viewMode,
+            placeGroups,
+            natureGroups,
+          ),
           "line-width": 4,
           "line-opacity": 0.85,
         },
@@ -217,9 +233,9 @@ export function Map({
     map.current.setPaintProperty(
       "streets-line",
       "line-color",
-      getLineColorExpression(viewMode, placeGroups),
+      getLineColorExpression(viewMode, placeGroups, natureGroups),
     );
-  }, [viewMode, placeGroups]);
+  }, [viewMode, placeGroups, natureGroups]);
 
   return <div ref={mapContainer} className="map-container" />;
 }

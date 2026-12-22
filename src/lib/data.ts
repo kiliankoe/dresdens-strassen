@@ -3,7 +3,9 @@ import type {
   LineString,
   MultiLineString,
 } from "geojson";
+import { ANIMAL_BY_STREET_ID } from "./animal-data";
 import { PLACE_BY_STREET_ID } from "./place-data";
+import { PLANT_BY_STREET_ID } from "./plant-data";
 import type {
   HistoricalEra,
   StreetCategory,
@@ -104,6 +106,8 @@ export function parseGeoJSON(
     const hasPerson = Boolean(raw.person?.trim());
     const isFemale = hasPerson ? raw.weiblich === "ja" : null;
     const place = PLACE_BY_STREET_ID[raw.str_ident];
+    const animal = ANIMAL_BY_STREET_ID[raw.str_ident];
+    const plant = PLANT_BY_STREET_ID[raw.str_ident];
 
     // Explicitly recreate geometry to ensure proper structure
     const geometry: LineString | MultiLineString =
@@ -137,6 +141,15 @@ export function parseGeoJSON(
         placeKind: place?.kind ?? null,
         placeClassificationMethod: place?.classificationMethod ?? null,
         placeClassificationConfidence: place?.classificationConfidence ?? null,
+        animal: animal?.animal ?? null,
+        animalGroup: animal?.group ?? null,
+        animalClassificationMethod: animal?.classificationMethod ?? null,
+        animalClassificationConfidence: animal?.classificationConfidence ?? null,
+        plant: plant?.plant ?? null,
+        plantGroup: plant?.group ?? null,
+        plantClassificationMethod: plant?.classificationMethod ?? null,
+        plantClassificationConfidence: plant?.classificationConfidence ?? null,
+        natureGroup: animal?.group ?? plant?.group ?? null,
       },
     };
   });
@@ -151,6 +164,8 @@ export function isUnclassifiedStreet(street: StreetProperties): boolean {
   return (
     !street.person &&
     !street.placeGroup &&
+    !street.animal &&
+    !street.plant &&
     !DESCRIPTIVE_LOCATION_NAME.test(street.name)
   );
 }
@@ -163,10 +178,18 @@ export function filterFeatures(
   categoryFilter: StreetCategory | "all",
   eraFilter: HistoricalEra | "all",
   placeFilters: string[],
+  natureFilters: string[] = [],
 ): FeatureCollection<LineString | MultiLineString, StreetProperties> {
   const filtered = data.features.filter((feature) => {
-    const { person, isFemale, category, era, placeGroup, placeKind } =
-      feature.properties;
+    const {
+      person,
+      isFemale,
+      category,
+      era,
+      placeGroup,
+      placeKind,
+      natureGroup,
+    } = feature.properties;
 
     if (viewMode === "germany" || viewMode === "foreign") {
       const isInActivePlaceTaxonomy =
@@ -180,6 +203,14 @@ export function filterFeatures(
         placeFilters.length > 0 &&
         !placeFilters.includes(placeGroup ?? "")
       ) {
+        return false;
+      }
+      return true;
+    }
+
+    if (viewMode === "nature") {
+      if (!natureGroup) return false;
+      if (natureFilters.length > 0 && !natureFilters.includes(natureGroup)) {
         return false;
       }
       return true;

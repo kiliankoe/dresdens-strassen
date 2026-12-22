@@ -17,6 +17,15 @@ export interface StreetProperties {
   placeKind: "bundesland" | "country" | "city" | null;
   placeClassificationMethod: PlaceClassificationMethod | null;
   placeClassificationConfidence: PlaceClassificationConfidence | null;
+  animal: string | null;
+  animalGroup: string | null;
+  animalClassificationMethod: PlaceClassificationMethod | null;
+  animalClassificationConfidence: PlaceClassificationConfidence | null;
+  plant: string | null;
+  plantGroup: string | null;
+  plantClassificationMethod: PlaceClassificationMethod | null;
+  plantClassificationConfidence: PlaceClassificationConfidence | null;
+  natureGroup: string | null;
 }
 
 export type StreetFeature = Feature<
@@ -40,6 +49,7 @@ export type ViewMode =
   | "era"
   | "germany"
   | "foreign"
+  | "nature"
   | "unclassified";
 
 export type PlaceClassificationMethod =
@@ -164,4 +174,5 @@ export interface FilterState {
   categoryFilter: StreetCategory | "all";
   eraFilter: HistoricalEra | "all";
   placeFilters: string[];
+  natureFilters: string[];
 }

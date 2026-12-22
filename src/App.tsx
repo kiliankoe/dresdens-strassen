@@ -34,6 +34,7 @@ function App() {
     categoryFilter: "all",
     eraFilter: "all",
     placeFilters: [],
+    natureFilters: [],
   });
 
   const [selectedStreet, setSelectedStreet] = useState<StreetProperties | null>(
@@ -57,6 +58,7 @@ function App() {
       filters.categoryFilter,
       filters.eraFilter,
       filters.placeFilters,
+      filters.natureFilters,
     );
   }, [allData, filters]);
 
@@ -181,6 +183,20 @@ function App() {
     [foreignCounts, germanyCounts],
   );
 
+  const natureCounts = useMemo(() => {
+    if (!allData) return {} as Record<string, number>;
+
+    const counts: Record<string, number> = {};
+    for (const feature of allData.features) {
+      const { natureGroup } = feature.properties;
+      if (natureGroup) counts[natureGroup] = (counts[natureGroup] ?? 0) + 1;
+    }
+
+    return counts;
+  }, [allData]);
+
+  const natureGroups = useMemo(() => Object.keys(natureCounts), [natureCounts]);
+
   const unclassifiedCount = useMemo(
     () =>
       allData
@@ -221,6 +237,7 @@ function App() {
         selectedStreetId={selectedStreet?.strIdent ?? null}
         viewMode={filters.viewMode}
         placeGroups={placeGroups}
+        natureGroups={natureGroups}
       />
       <Legend
         filters={filters}
@@ -230,6 +247,7 @@ function App() {
         eraCounts={eraCounts}
         germanyCounts={germanyCounts}
         foreignCounts={foreignCounts}
+        natureCounts={natureCounts}
         unclassifiedCount={unclassifiedCount}
         onAboutClick={() => setIsAboutOpen(true)}
       />
