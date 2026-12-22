@@ -1,6 +1,6 @@
 import type { FeatureCollection, LineString, MultiLineString } from "geojson";
 import { useEffect, useMemo, useState } from "react";
-import geojsonData from "../data/streets.json";
+import streetDataUrl from "../data/streets.json?url";
 import "./App.css";
 import { AboutModal } from "./components/AboutModal";
 import { InfoPanel } from "./components/InfoPanel";
@@ -26,6 +26,7 @@ type StreetData = FeatureCollection<
 
 function App() {
   const [allData, setAllData] = useState<StreetData | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const [filters, setFilters] = useState<FilterState>({
     showAllStreets: false,
@@ -44,8 +45,28 @@ function App() {
   const [isAboutOpen, setIsAboutOpen] = useState(false);
 
   useEffect(() => {
-    const data = parseGeoJSON(geojsonData as unknown as WFSGeoJSON);
-    setAllData(data);
+    const controller = new AbortController();
+
+    async function loadStreetData() {
+      try {
+        const response = await fetch(streetDataUrl, {
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`Street data request failed: ${response.status}`);
+        }
+        const geojsonData: WFSGeoJSON = await response.json();
+        const data = parseGeoJSON(geojsonData);
+        if (!controller.signal.aborted) setAllData(data);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        console.error("Failed to load street data", error);
+        setLoadError(true);
+      }
+    }
+
+    void loadStreetData();
+    return () => controller.abort();
   }, []);
 
   const filteredData = useMemo(() => {
@@ -225,6 +246,16 @@ function App() {
   const handleCloseInfo = () => {
     setSelectedStreet(null);
   };
+
+  if (loadError) {
+    return (
+      <div className="loading">
+        <p role="alert">
+          Straßendaten konnten nicht geladen werden. Bitte lade die Seite erneut.
+        </p>
+      </div>
+    );
+  }
 
   if (!filteredData) {
     return (

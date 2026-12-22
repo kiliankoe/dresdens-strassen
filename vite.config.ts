@@ -18,6 +18,15 @@ export default defineConfig({
   define: {
     __DATA_LAST_UPDATED__: JSON.stringify(getLastDataUpdate()),
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          maplibre: ["maplibre-gl"],
+        },
+      },
+    },
+  },
   plugins: [
     react({
       babel: {
