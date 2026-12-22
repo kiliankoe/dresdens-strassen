@@ -48,6 +48,10 @@ function getLineColorExpression(
     ] as unknown as maplibregl.ExpressionSpecification;
   }
 
+  if (viewMode === "villages") {
+    return ["literal", getPlaceGroupColor("Alte Dorfkerne")];
+  }
+
   if (viewMode === "unclassified") {
     return ["literal", COLORS.neutral];
   }
