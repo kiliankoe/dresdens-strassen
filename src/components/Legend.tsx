@@ -116,6 +116,27 @@ export function Legend({
     [natureCounts],
   );
 
+  const allCategoryCount = Object.values(categoryCounts).reduce(
+    (total, count) => total + count,
+    0,
+  );
+  const allEraCount = Object.values(eraCounts).reduce(
+    (total, count) => total + count,
+    0,
+  );
+  const allGermanyCount = Object.values(germanyCounts).reduce(
+    (total, count) => total + count,
+    0,
+  );
+  const allForeignCount = Object.values(foreignCounts).reduce(
+    (total, count) => total + count,
+    0,
+  );
+  const allNatureCount = Object.values(natureCounts).reduce(
+    (total, count) => total + count,
+    0,
+  );
+
   const handleViewModeChange = (mode: ViewMode) => {
     onFilterChange({
       ...filters,
@@ -215,7 +236,7 @@ export function Legend({
                 className={`toggle-button ${filters.viewMode === "gender" ? "active" : ""}`}
                 onClick={() => handleViewModeChange("gender")}
               >
-                Geschlecht
+                Personen
               </button>
               <button
                 type="button"
@@ -257,7 +278,7 @@ export function Legend({
 
           {filters.viewMode === "gender" ? (
             <section className="legend-section">
-              <h3>Geschlecht</h3>
+              <h3>Personen</h3>
               <div className="legend-options">
                 <label className="legend-option">
                   <input
@@ -266,7 +287,9 @@ export function Legend({
                     checked={filters.genderFilter === "all"}
                     onChange={() => handleGenderChange("all")}
                   />
-                  <span>Alle</span>
+                  <span>
+                    Alle <span className="count">({stats.namedAfterPerson})</span>
+                  </span>
                 </label>
                 <label className="legend-option">
                   <input
@@ -311,7 +334,9 @@ export function Legend({
                     checked={filters.eraFilter === "all"}
                     onChange={() => handleEraChange("all")}
                   />
-                  <span>Alle</span>
+                  <span>
+                    Alle <span className="count">({allEraCount})</span>
+                  </span>
                 </label>
                 {sortedEras.map(({ key, label, count, color }) => (
                   <label key={key} className="legend-option">
@@ -342,7 +367,9 @@ export function Legend({
                     checked={filters.placeFilters.length === 0}
                     onChange={handleAllPlacesChange}
                   />
-                  <span>Alle</span>
+                  <span>
+                    Alle <span className="count">({allGermanyCount})</span>
+                  </span>
                 </label>
                 {sortedGermanyGroups.map(([group, count]) => (
                   <label key={group} className="legend-option">
@@ -372,7 +399,9 @@ export function Legend({
                     checked={filters.placeFilters.length === 0}
                     onChange={handleAllPlacesChange}
                   />
-                  <span>Alle</span>
+                  <span>
+                    Alle <span className="count">({allForeignCount})</span>
+                  </span>
                 </label>
                 {sortedForeignGroups.map(([group, count]) => (
                   <label key={group} className="legend-option">
@@ -402,7 +431,9 @@ export function Legend({
                     checked={filters.natureFilters.length === 0}
                     onChange={handleAllNatureChange}
                   />
-                  <span>Alle</span>
+                  <span>
+                    Alle <span className="count">({allNatureCount})</span>
+                  </span>
                 </label>
                 {sortedNatureGroups.map(([group, count]) => (
                   <label key={group} className="legend-option">
@@ -462,7 +493,9 @@ export function Legend({
                   checked={filters.categoryFilters.length === 0}
                   onChange={handleAllCategoriesChange}
                 />
-                <span>Alle</span>
+                <span>
+                  Alle <span className="count">({allCategoryCount})</span>
+                </span>
               </label>
               {sortedCategories.map(({ key, label, count }) => (
                 <label
