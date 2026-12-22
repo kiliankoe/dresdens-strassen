@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
 import { formatStreets } from "./format-streets.ts";
 
 function collection(...features: unknown[]) {
@@ -28,7 +29,8 @@ describe("formatStreets", () => {
 
     const parsed = JSON.parse(formatStreets(input));
 
-    expect(parsed).toEqual(
+    assert.deepEqual(
+      parsed,
       collection(
         {
           type: "Feature",
@@ -53,18 +55,21 @@ describe("formatStreets", () => {
 
     const parsed = JSON.parse(formatStreets(input));
 
-    expect(
+    assert.deepEqual(
       parsed.features.map(
         (f: { properties: { str_ident: string } }) => f.properties.str_ident,
       ),
-    ).toEqual(["00001", "00002", "00010"]);
+      ["00001", "00002", "00010"],
+    );
   });
 
   test("keeps each property on its own line", () => {
     const output = formatStreets(collection(street("00001", { person: null })));
 
-    expect(output).toContain(
-      '\n        "str_ident": "00001",\n        "strasse": "Straße 00001",\n        "person": null\n',
+    assert.ok(
+      output.includes(
+        '\n        "str_ident": "00001",\n        "strasse": "Straße 00001",\n        "person": null\n',
+      ),
     );
   });
 
@@ -87,8 +92,10 @@ describe("formatStreets", () => {
 
     const output = formatStreets(collection(multi));
 
-    expect(output).toContain(
-      "\n          [[13.1,51.1],[13.2,51.2]],\n          [[13.3,51.3]]\n",
+    assert.ok(
+      output.includes(
+        "\n          [[13.1,51.1],[13.2,51.2]],\n          [[13.3,51.3]]\n",
+      ),
     );
   });
 
@@ -116,11 +123,11 @@ describe("formatStreets", () => {
 
     const output = formatStreets(collection(multi(segments)));
 
-    expect(formatStreets(collection(multi([...segments].reverse())))).toBe(
-      output,
-    );
-    expect(output).toContain(
-      "\n          [[13.1,51.1],[13.2,51.2]],\n          [[13.2,51.2],[13.3,51.3]],\n          [[13.3,51.3],[13.4,51.4]]\n",
+    assert.equal(formatStreets(collection(multi([...segments].reverse()))), output);
+    assert.ok(
+      output.includes(
+        "\n          [[13.1,51.1],[13.2,51.2]],\n          [[13.2,51.2],[13.3,51.3]],\n          [[13.3,51.3],[13.4,51.4]]\n",
+      ),
     );
   });
 
@@ -130,16 +137,16 @@ describe("formatStreets", () => {
 
     formatStreets(input);
 
-    expect(input).toEqual(before);
+    assert.deepEqual(input, before);
   });
 
   test("ends with a newline", () => {
-    expect(formatStreets(collection(street("00001")))).toEndWith("}\n");
+    assert.ok(formatStreets(collection(street("00001"))).endsWith("}\n"));
   });
 
   test("is idempotent", () => {
     const once = formatStreets(collection(street("00002"), street("00001")));
 
-    expect(formatStreets(JSON.parse(once))).toBe(once);
+    assert.equal(formatStreets(JSON.parse(once)), once);
   });
 });

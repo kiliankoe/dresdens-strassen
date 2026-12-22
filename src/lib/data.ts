@@ -1,9 +1,18 @@
-import type { FeatureCollection, LineString, MultiLineString } from "geojson";
+import type {
+  FeatureCollection,
+  LineString,
+  MultiLineString,
+} from "geojson";
+import { ANIMAL_BY_STREET_ID } from "./animal-data";
+import { PLACE_BY_STREET_ID } from "./place-data";
+import { PLANT_BY_STREET_ID } from "./plant-data";
 import type {
   HistoricalEra,
   StreetCategory,
+  PersonGender,
   StreetFeature,
   StreetProperties,
+  ViewMode,
 } from "./types";
 
 export interface WFSFeatureProperties {
@@ -97,6 +106,9 @@ export function parseGeoJSON(
     const raw = feature.properties;
     const hasPerson = Boolean(raw.person?.trim());
     const isFemale = hasPerson ? raw.weiblich === "ja" : null;
+    const place = PLACE_BY_STREET_ID[raw.str_ident];
+    const animal = ANIMAL_BY_STREET_ID[raw.str_ident];
+    const plant = PLANT_BY_STREET_ID[raw.str_ident];
 
     // Explicitly recreate geometry to ensure proper structure
     const geometry: LineString | MultiLineString =
@@ -125,6 +137,20 @@ export function parseGeoJSON(
         isFemale,
         category: hasPerson ? categorizeStreet(raw.zusatz) : null,
         era: hasPerson ? classifyEra(parseYear(raw.gest)) : null,
+        placeName: place?.place ?? null,
+        placeGroup: place?.group ?? null,
+        placeKind: place?.kind ?? null,
+        placeClassificationMethod: place?.classificationMethod ?? null,
+        placeClassificationConfidence: place?.classificationConfidence ?? null,
+        animal: animal?.animal ?? null,
+        animalGroup: animal?.group ?? null,
+        animalClassificationMethod: animal?.classificationMethod ?? null,
+        animalClassificationConfidence: animal?.classificationConfidence ?? null,
+        plant: plant?.plant ?? null,
+        plantGroup: plant?.group ?? null,
+        plantClassificationMethod: plant?.classificationMethod ?? null,
+        plantClassificationConfidence: plant?.classificationConfidence ?? null,
+        natureGroup: animal?.group ?? plant?.group ?? null,
       },
     };
   });
@@ -132,22 +158,77 @@ export function parseGeoJSON(
   return { type: "FeatureCollection", features };
 }
 
+const DESCRIPTIVE_LOCATION_NAME =
+  /^(am|an (der|dem|den)|auf (der|dem|den)|bei(m| (der|dem|den))?|im|in (der|dem|den)|zum|zur|hinter( (der|dem|den))?|vor( (der|dem|den))?|über( (der|dem|den))?|unter( (der|dem|den))?|zwischen|gegenüber|entlang|durch)(\s|$)/i;
+
+export function isUnclassifiedStreet(street: StreetProperties): boolean {
+  return (
+    !street.person &&
+    !street.placeGroup &&
+    !street.animal &&
+    !street.plant &&
+    !DESCRIPTIVE_LOCATION_NAME.test(street.name)
+  );
+}
+
 export function filterFeatures(
   data: FeatureCollection<LineString | MultiLineString, StreetProperties>,
   showAllStreets: boolean,
-  genderFilter: "all" | "female" | "male",
-  categoryFilter: StreetCategory | "all",
+  viewMode: ViewMode,
+  genderFilter: PersonGender | "all",
+  categoryFilters: StreetCategory[],
   eraFilter: HistoricalEra | "all",
+  placeFilters: string[],
+  natureFilters: string[] = [],
 ): FeatureCollection<LineString | MultiLineString, StreetProperties> {
   const filtered = data.features.filter((feature) => {
-    const { person, isFemale, category, era } = feature.properties;
+    const {
+      person,
+      isFemale,
+      category,
+      era,
+      placeGroup,
+      placeKind,
+      natureGroup,
+    } = feature.properties;
+
+    if (viewMode === "germany" || viewMode === "foreign") {
+      const isInActivePlaceTaxonomy =
+        viewMode === "germany"
+          ? placeKind === "bundesland" || placeKind === "city"
+          : placeKind === "country";
+
+      if (!showAllStreets && !isInActivePlaceTaxonomy) return false;
+      if (
+        isInActivePlaceTaxonomy &&
+        placeFilters.length > 0 &&
+        !placeFilters.includes(placeGroup ?? "")
+      ) {
+        return false;
+      }
+      return true;
+    }
+
+    if (viewMode === "nature") {
+      if (!natureGroup) return false;
+      if (natureFilters.length > 0 && !natureFilters.includes(natureGroup)) {
+        return false;
+      }
+      return true;
+    }
+
+    if (viewMode === "unclassified") {
+      return isUnclassifiedStreet(feature.properties);
+    }
 
     if (!showAllStreets && !person) return false;
 
     if (person) {
       if (genderFilter === "female" && isFemale !== true) return false;
       if (genderFilter === "male" && isFemale !== false) return false;
-      if (categoryFilter !== "all" && category !== categoryFilter) return false;
+      if (categoryFilters.length > 0 && !categoryFilters.includes(category!)) {
+        return false;
+      }
       if (eraFilter !== "all" && era !== eraFilter) return false;
     }
 

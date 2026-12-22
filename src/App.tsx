@@ -1,12 +1,17 @@
 import type { FeatureCollection, LineString, MultiLineString } from "geojson";
 import { useEffect, useMemo, useState } from "react";
-import geojsonData from "../data/streets.json";
+import streetDataUrl from "../data/streets.json?url";
 import "./App.css";
 import { AboutModal } from "./components/AboutModal";
 import { InfoPanel } from "./components/InfoPanel";
 import { Legend } from "./components/Legend";
 import { Map } from "./components/Map";
-import { filterFeatures, parseGeoJSON, type WFSGeoJSON } from "./lib/data";
+import {
+  filterFeatures,
+  isUnclassifiedStreet,
+  parseGeoJSON,
+  type WFSGeoJSON,
+} from "./lib/data";
 import type {
   FilterState,
   HistoricalEra,
@@ -21,13 +26,16 @@ type StreetData = FeatureCollection<
 
 function App() {
   const [allData, setAllData] = useState<StreetData | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const [filters, setFilters] = useState<FilterState>({
     showAllStreets: false,
     viewMode: "gender",
     genderFilter: "all",
-    categoryFilter: "all",
+    categoryFilters: [],
     eraFilter: "all",
+    placeFilters: [],
+    natureFilters: [],
   });
 
   const [selectedStreet, setSelectedStreet] = useState<StreetProperties | null>(
@@ -37,8 +45,28 @@ function App() {
   const [isAboutOpen, setIsAboutOpen] = useState(false);
 
   useEffect(() => {
-    const data = parseGeoJSON(geojsonData as unknown as WFSGeoJSON);
-    setAllData(data);
+    const controller = new AbortController();
+
+    async function loadStreetData() {
+      try {
+        const response = await fetch(streetDataUrl, {
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`Street data request failed: ${response.status}`);
+        }
+        const geojsonData: WFSGeoJSON = await response.json();
+        const data = parseGeoJSON(geojsonData);
+        if (!controller.signal.aborted) setAllData(data);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        console.error("Failed to load street data", error);
+        setLoadError(true);
+      }
+    }
+
+    void loadStreetData();
+    return () => controller.abort();
   }, []);
 
   const filteredData = useMemo(() => {
@@ -46,9 +74,12 @@ function App() {
     return filterFeatures(
       allData,
       filters.showAllStreets,
+      filters.viewMode,
       filters.genderFilter,
-      filters.categoryFilter,
+      filters.categoryFilters,
       filters.eraFilter,
+      filters.placeFilters,
+      filters.natureFilters,
     );
   }, [allData, filters]);
 
@@ -116,29 +147,91 @@ function App() {
     for (const feature of allData.features) {
       const { person, era, isFemale, category } = feature.properties;
       if (!person || !era) continue;
-
       if (filters.genderFilter === "female" && isFemale !== true) continue;
       if (filters.genderFilter === "male" && isFemale !== false) continue;
       if (
-        filters.categoryFilter !== "all" &&
-        category !== filters.categoryFilter
-      )
+        filters.categoryFilters.length > 0 &&
+        !filters.categoryFilters.includes(category!)
+      ) {
         continue;
+      }
 
       counts[era]++;
     }
 
     return counts;
-  }, [allData, filters.genderFilter, filters.categoryFilter]);
+  }, [allData, filters.genderFilter, filters.categoryFilters]);
 
   useEffect(() => {
-    if (
-      filters.categoryFilter !== "all" &&
-      categoryCounts[filters.categoryFilter] === 0
-    ) {
-      setFilters((f) => ({ ...f, categoryFilter: "all" }));
+    const categoryFilters = filters.categoryFilters.filter(
+      (category) => categoryCounts[category] > 0,
+    );
+    if (categoryFilters.length !== filters.categoryFilters.length) {
+      setFilters((f) => ({ ...f, categoryFilters }));
     }
-  }, [categoryCounts, filters.categoryFilter]);
+  }, [categoryCounts, filters.categoryFilters]);
+
+  const germanyCounts = useMemo(() => {
+    if (!allData) return {} as Record<string, number>;
+
+    const counts: Record<string, number> = {};
+    for (const feature of allData.features) {
+      const { placeGroup, placeKind } = feature.properties;
+      if (placeGroup && (placeKind === "bundesland" || placeKind === "city")) {
+        counts[placeGroup] = (counts[placeGroup] ?? 0) + 1;
+      }
+    }
+
+    return counts;
+  }, [allData]);
+
+  const foreignCounts = useMemo(() => {
+    if (!allData) return {} as Record<string, number>;
+
+    const counts: Record<string, number> = {};
+    for (const feature of allData.features) {
+      const { placeGroup, placeKind } = feature.properties;
+      if (placeGroup && placeKind === "country") {
+        counts[placeGroup] = (counts[placeGroup] ?? 0) + 1;
+      }
+    }
+
+    return counts;
+  }, [allData]);
+
+  const placeGroups = useMemo(
+    () => [...new Set([...Object.keys(germanyCounts), ...Object.keys(foreignCounts)])],
+    [foreignCounts, germanyCounts],
+  );
+
+  const natureCounts = useMemo(() => {
+    if (!allData) return {} as Record<string, number>;
+
+    const counts: Record<string, number> = {};
+    for (const feature of allData.features) {
+      const { natureGroup } = feature.properties;
+      if (natureGroup) counts[natureGroup] = (counts[natureGroup] ?? 0) + 1;
+    }
+
+    return counts;
+  }, [allData]);
+
+  const natureGroups = useMemo(() => Object.keys(natureCounts), [natureCounts]);
+
+  const unclassifiedStreets = useMemo(
+    () =>
+      allData
+        ? allData.features
+            .filter((feature) => isUnclassifiedStreet(feature.properties))
+            .map((feature) => feature.properties)
+            .sort(
+              (firstStreet, secondStreet) =>
+                firstStreet.name.localeCompare(secondStreet.name, "de") ||
+                firstStreet.strIdent.localeCompare(secondStreet.strIdent),
+            )
+        : [],
+    [allData],
+  );
 
   useEffect(() => {
     if (filters.eraFilter !== "all" && eraCounts[filters.eraFilter] === 0) {
@@ -153,6 +246,16 @@ function App() {
   const handleCloseInfo = () => {
     setSelectedStreet(null);
   };
+
+  if (loadError) {
+    return (
+      <div className="loading">
+        <p role="alert">
+          Straßendaten konnten nicht geladen werden. Bitte lade die Seite erneut.
+        </p>
+      </div>
+    );
+  }
 
   if (!filteredData) {
     return (
@@ -169,6 +272,8 @@ function App() {
         onStreetClick={handleStreetClick}
         selectedStreetId={selectedStreet?.strIdent ?? null}
         viewMode={filters.viewMode}
+        placeGroups={placeGroups}
+        natureGroups={natureGroups}
       />
       <Legend
         filters={filters}
@@ -176,6 +281,12 @@ function App() {
         stats={stats}
         categoryCounts={categoryCounts}
         eraCounts={eraCounts}
+        germanyCounts={germanyCounts}
+        foreignCounts={foreignCounts}
+        natureCounts={natureCounts}
+        unclassifiedStreets={unclassifiedStreets}
+        selectedStreetId={selectedStreet?.strIdent ?? null}
+        onStreetSelect={handleStreetClick}
         onAboutClick={() => setIsAboutOpen(true)}
       />
       <InfoPanel street={selectedStreet} onClose={handleCloseInfo} />

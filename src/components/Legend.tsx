@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import type {
   FilterState,
   HistoricalEra,
+  PersonGender,
   StreetCategory,
+  StreetProperties,
   ViewMode,
 } from "../lib/types";
 import {
@@ -11,6 +13,7 @@ import {
   ERA_COLORS,
   ERA_LABELS,
   ERA_ORDER,
+  getPlaceGroupColor,
 } from "../lib/types";
 
 interface LegendProps {
@@ -24,6 +27,12 @@ interface LegendProps {
   };
   categoryCounts: Record<StreetCategory, number>;
   eraCounts: Record<HistoricalEra, number>;
+  germanyCounts: Record<string, number>;
+  foreignCounts: Record<string, number>;
+  natureCounts: Record<string, number>;
+  unclassifiedStreets: StreetProperties[];
+  selectedStreetId: string | null;
+  onStreetSelect: (street: StreetProperties) => void;
   onAboutClick: () => void;
 }
 
@@ -38,6 +47,12 @@ export function Legend({
   stats,
   categoryCounts,
   eraCounts,
+  germanyCounts,
+  foreignCounts,
+  natureCounts,
+  unclassifiedStreets,
+  selectedStreetId,
+  onStreetSelect,
   onAboutClick,
 }: LegendProps) {
   const [isExpanded, setIsExpanded] = useState(getInitialExpandedState);
@@ -49,13 +64,9 @@ export function Legend({
         label,
         count: categoryCounts[key as StreetCategory] || 0,
       }))
-      .sort((a, b) => {
-        if (a.key === "andere" && b.key !== "andere") return 1;
-        if (b.key === "andere" && a.key !== "andere") return -1;
-        if (a.count === 0 && b.count > 0) return 1;
-        if (b.count === 0 && a.count > 0) return -1;
-        return b.count - a.count;
-      });
+      .sort(
+        (a, b) => b.count - a.count || a.label.localeCompare(b.label, "de"),
+      );
   }, [categoryCounts]);
 
   const sortedEras = useMemo(() => {
@@ -69,25 +80,136 @@ export function Legend({
       }));
   }, [eraCounts]);
 
+  const sortedGermanyGroups = useMemo(
+    () =>
+      Object.entries(germanyCounts)
+        .filter(([, count]) => count > 0)
+        .sort(
+          ([firstGroup, firstCount], [secondGroup, secondCount]) =>
+            secondCount - firstCount ||
+            firstGroup.localeCompare(secondGroup, "de"),
+        ),
+    [germanyCounts],
+  );
+
+  const sortedForeignGroups = useMemo(
+    () =>
+      Object.entries(foreignCounts)
+        .filter(([, count]) => count > 0)
+        .sort(
+          ([firstGroup, firstCount], [secondGroup, secondCount]) =>
+            secondCount - firstCount ||
+            firstGroup.localeCompare(secondGroup, "de"),
+        ),
+    [foreignCounts],
+  );
+
+  const sortedNatureGroups = useMemo(
+    () =>
+      Object.entries(natureCounts)
+        .filter(([, count]) => count > 0)
+        .sort(
+          ([firstGroup, firstCount], [secondGroup, secondCount]) =>
+            secondCount - firstCount ||
+            firstGroup.localeCompare(secondGroup, "de"),
+        ),
+    [natureCounts],
+  );
+
+  const allCategoryCount = Object.values(categoryCounts).reduce(
+    (total, count) => total + count,
+    0,
+  );
+  const allEraCount = Object.values(eraCounts).reduce(
+    (total, count) => total + count,
+    0,
+  );
+  const allGermanyCount = Object.values(germanyCounts).reduce(
+    (total, count) => total + count,
+    0,
+  );
+  const allForeignCount = Object.values(foreignCounts).reduce(
+    (total, count) => total + count,
+    0,
+  );
+  const allNatureCount = Object.values(natureCounts).reduce(
+    (total, count) => total + count,
+    0,
+  );
+
   const handleViewModeChange = (mode: ViewMode) => {
     onFilterChange({
       ...filters,
       viewMode: mode,
-      genderFilter: mode === "era" ? "all" : filters.genderFilter,
-      eraFilter: mode === "gender" ? "all" : filters.eraFilter,
+      genderFilter: mode === "gender" ? filters.genderFilter : "all",
+      categoryFilters:
+        mode === "germany" ||
+        mode === "foreign" ||
+        mode === "nature" || mode === "unclassified"
+          ? []
+          : filters.categoryFilters,
+      eraFilter: mode === "era" ? filters.eraFilter : "all",
+      placeFilters:
+        (mode === "germany" || mode === "foreign") &&
+        mode === filters.viewMode
+          ? filters.placeFilters
+          : [],
+      natureFilters:
+        mode === "nature" && mode === filters.viewMode
+          ? filters.natureFilters
+          : [],
+      showAllStreets:
+        mode === "unclassified" || mode === "nature" ? false
+          : filters.showAllStreets,
     });
   };
 
-  const handleGenderChange = (gender: "all" | "female" | "male") => {
+  const handleGenderChange = (gender: PersonGender | "all") => {
     onFilterChange({ ...filters, genderFilter: gender });
   };
 
-  const handleCategoryChange = (category: StreetCategory | "all") => {
-    onFilterChange({ ...filters, categoryFilter: category });
+  const handleCategoryChange = (category: StreetCategory) => {
+    const categoryFilters = filters.categoryFilters.includes(category)
+      ? filters.categoryFilters.filter(
+          (selectedCategory) => selectedCategory !== category,
+        )
+      : [...filters.categoryFilters, category];
+
+    onFilterChange({ ...filters, categoryFilters });
+  };
+
+  const handleAllCategoriesChange = () => {
+    onFilterChange({ ...filters, categoryFilters: [] });
   };
 
   const handleEraChange = (era: HistoricalEra | "all") => {
     onFilterChange({ ...filters, eraFilter: era });
+  };
+
+  const handlePlaceChange = (place: string) => {
+    const placeFilters = filters.placeFilters.includes(place)
+      ? filters.placeFilters.filter((selectedPlace) => selectedPlace !== place)
+      : [...filters.placeFilters, place];
+
+    onFilterChange({ ...filters, placeFilters });
+  };
+
+  const handleAllPlacesChange = () => {
+    onFilterChange({ ...filters, placeFilters: [] });
+  };
+
+  const handleNatureChange = (natureGroup: string) => {
+    const natureFilters = filters.natureFilters.includes(natureGroup)
+      ? filters.natureFilters.filter(
+          (selectedNatureGroup) => selectedNatureGroup !== natureGroup,
+        )
+      : [...filters.natureFilters, natureGroup];
+
+    onFilterChange({ ...filters, natureFilters });
+  };
+
+  const handleAllNatureChange = () => {
+    onFilterChange({ ...filters, natureFilters: [] });
   };
 
   const handleShowAllChange = (show: boolean) => {
@@ -114,7 +236,7 @@ export function Legend({
                 className={`toggle-button ${filters.viewMode === "gender" ? "active" : ""}`}
                 onClick={() => handleViewModeChange("gender")}
               >
-                Geschlecht
+                Personen
               </button>
               <button
                 type="button"
@@ -123,12 +245,40 @@ export function Legend({
               >
                 Epoche
               </button>
+              <button
+                type="button"
+                className={`toggle-button ${filters.viewMode === "germany" ? "active" : ""}`}
+                onClick={() => handleViewModeChange("germany")}
+              >
+                Deutschland
+              </button>
+              <button
+                type="button"
+                className={`toggle-button ${filters.viewMode === "foreign" ? "active" : ""}`}
+                onClick={() => handleViewModeChange("foreign")}
+              >
+                Europa
+              </button>
+              <button
+                type="button"
+                className={`toggle-button ${filters.viewMode === "nature" ? "active" : ""}`}
+                onClick={() => handleViewModeChange("nature")}
+              >
+                Tiere & Pflanzen
+              </button>
+              <button
+                type="button"
+                className={`toggle-button ${filters.viewMode === "unclassified" ? "active" : ""}`}
+                onClick={() => handleViewModeChange("unclassified")}
+              >
+                Unklassifiziert
+              </button>
             </div>
           </div>
 
           {filters.viewMode === "gender" ? (
             <section className="legend-section">
-              <h3>Geschlecht</h3>
+              <h3>Personen</h3>
               <div className="legend-options">
                 <label className="legend-option">
                   <input
@@ -137,7 +287,9 @@ export function Legend({
                     checked={filters.genderFilter === "all"}
                     onChange={() => handleGenderChange("all")}
                   />
-                  <span>Alle</span>
+                  <span>
+                    Alle <span className="count">({stats.namedAfterPerson})</span>
+                  </span>
                 </label>
                 <label className="legend-option">
                   <input
@@ -171,7 +323,7 @@ export function Legend({
                 </label>
               </div>
             </section>
-          ) : (
+          ) : filters.viewMode === "era" ? (
             <section className="legend-section">
               <h3>Epoche</h3>
               <div className="legend-options">
@@ -182,7 +334,9 @@ export function Legend({
                     checked={filters.eraFilter === "all"}
                     onChange={() => handleEraChange("all")}
                   />
-                  <span>Alle</span>
+                  <span>
+                    Alle <span className="count">({allEraCount})</span>
+                  </span>
                 </label>
                 {sortedEras.map(({ key, label, count, color }) => (
                   <label key={key} className="legend-option">
@@ -203,19 +357,145 @@ export function Legend({
                 ))}
               </div>
             </section>
+          ) : filters.viewMode === "germany" ? (
+            <section className="legend-section">
+              <h3>Deutschland</h3>
+              <div className="legend-options">
+                <label className="legend-option">
+                  <input
+                    type="checkbox"
+                    checked={filters.placeFilters.length === 0}
+                    onChange={handleAllPlacesChange}
+                  />
+                  <span>
+                    Alle <span className="count">({allGermanyCount})</span>
+                  </span>
+                </label>
+                {sortedGermanyGroups.map(([group, count]) => (
+                  <label key={group} className="legend-option">
+                    <input
+                      type="checkbox"
+                      checked={filters.placeFilters.includes(group)}
+                      onChange={() => handlePlaceChange(group)}
+                    />
+                    <span
+                      className="color-indicator"
+                      style={{ backgroundColor: getPlaceGroupColor(group) }}
+                    />
+                    <span>
+                      {group} <span className="count">({count})</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </section>
+          ) : filters.viewMode === "foreign" ? (
+            <section className="legend-section">
+              <h3>Europa</h3>
+              <div className="legend-options">
+                <label className="legend-option">
+                  <input
+                    type="checkbox"
+                    checked={filters.placeFilters.length === 0}
+                    onChange={handleAllPlacesChange}
+                  />
+                  <span>
+                    Alle <span className="count">({allForeignCount})</span>
+                  </span>
+                </label>
+                {sortedForeignGroups.map(([group, count]) => (
+                  <label key={group} className="legend-option">
+                    <input
+                      type="checkbox"
+                      checked={filters.placeFilters.includes(group)}
+                      onChange={() => handlePlaceChange(group)}
+                    />
+                    <span
+                      className="color-indicator"
+                      style={{ backgroundColor: getPlaceGroupColor(group) }}
+                    />
+                    <span>
+                      {group} <span className="count">({count})</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </section>
+          ) : filters.viewMode === "nature" ? (
+            <section className="legend-section">
+              <h3>Tiere & Pflanzen</h3>
+              <div className="legend-options">
+                <label className="legend-option">
+                  <input
+                    type="checkbox"
+                    checked={filters.natureFilters.length === 0}
+                    onChange={handleAllNatureChange}
+                  />
+                  <span>
+                    Alle <span className="count">({allNatureCount})</span>
+                  </span>
+                </label>
+                {sortedNatureGroups.map(([group, count]) => (
+                  <label key={group} className="legend-option">
+                    <input
+                      type="checkbox"
+                      checked={filters.natureFilters.includes(group)}
+                      onChange={() => handleNatureChange(group)}
+                    />
+                    <span
+                      className="color-indicator"
+                      style={{ backgroundColor: getPlaceGroupColor(group) }}
+                    />
+                    <span>
+                      {group} <span className="count">({count})</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </section>
+          ) : (
+            <section className="legend-section">
+              <h3>Unklassifiziert</h3>
+              <p className="legend-description">
+                {unclassifiedStreets.length} Straßen ohne Zuordnung
+              </p>
+              <div
+                className="unclassified-street-list"
+                aria-label="Unklassifizierte Straßen"
+              >
+                {unclassifiedStreets.map((street) => (
+                  <button
+                    key={street.strIdent}
+                    type="button"
+                    className={`unclassified-street${
+                      selectedStreetId === street.strIdent ? " active" : ""
+                    }`}
+                    aria-pressed={selectedStreetId === street.strIdent}
+                    onClick={() => onStreetSelect(street)}
+                  >
+                    {street.name}
+                  </button>
+                ))}
+              </div>
+            </section>
           )}
 
-          <section className="legend-section">
-            <h3>Kategorie</h3>
+          {filters.viewMode !== "germany" &&
+            filters.viewMode !== "foreign" &&
+            filters.viewMode !== "nature" &&
+            filters.viewMode !== "unclassified" && (
+            <section className="legend-section">
+              <h3>Kategorie</h3>
             <div className="legend-options">
               <label className="legend-option">
                 <input
-                  type="radio"
-                  name="category"
-                  checked={filters.categoryFilter === "all"}
-                  onChange={() => handleCategoryChange("all")}
+                  type="checkbox"
+                  checked={filters.categoryFilters.length === 0}
+                  onChange={handleAllCategoriesChange}
                 />
-                <span>Alle</span>
+                <span>
+                  Alle <span className="count">({allCategoryCount})</span>
+                </span>
               </label>
               {sortedCategories.map(({ key, label, count }) => (
                 <label
@@ -223,9 +503,8 @@ export function Legend({
                   className={`legend-option${count === 0 ? " disabled" : ""}`}
                 >
                   <input
-                    type="radio"
-                    name="category"
-                    checked={filters.categoryFilter === key}
+                    type="checkbox"
+                    checked={filters.categoryFilters.includes(key)}
                     onChange={() => handleCategoryChange(key)}
                     disabled={count === 0}
                   />
@@ -235,17 +514,21 @@ export function Legend({
                 </label>
               ))}
             </div>
-          </section>
+            </section>
+          )}
 
           <section className="legend-section">
-            <label className="legend-option">
-              <input
-                type="checkbox"
-                checked={filters.showAllStreets}
-                onChange={(e) => handleShowAllChange(e.target.checked)}
-              />
-              <span>Alle Straßen anzeigen</span>
-            </label>
+            {filters.viewMode !== "unclassified" &&
+              filters.viewMode !== "nature" && (
+              <label className="legend-option">
+                <input
+                  type="checkbox"
+                  checked={filters.showAllStreets}
+                  onChange={(e) => handleShowAllChange(e.target.checked)}
+                />
+                <span>Alle Straßen anzeigen</span>
+              </label>
+            )}
             <button className="about-button" onClick={onAboutClick}>
               Über das Projekt
             </button>

@@ -12,6 +12,20 @@ export interface StreetProperties {
   isFemale: boolean | null;
   category: StreetCategory | null;
   era: HistoricalEra | null;
+  placeName: string | null;
+  placeGroup: string | null;
+  placeKind: "bundesland" | "country" | "city" | null;
+  placeClassificationMethod: PlaceClassificationMethod | null;
+  placeClassificationConfidence: PlaceClassificationConfidence | null;
+  animal: string | null;
+  animalGroup: string | null;
+  animalClassificationMethod: PlaceClassificationMethod | null;
+  animalClassificationConfidence: PlaceClassificationConfidence | null;
+  plant: string | null;
+  plantGroup: string | null;
+  plantClassificationMethod: PlaceClassificationMethod | null;
+  plantClassificationConfidence: PlaceClassificationConfidence | null;
+  natureGroup: string | null;
 }
 
 export type StreetFeature = Feature<
@@ -30,7 +44,35 @@ export type StreetCategory =
   | "antifaschist"
   | "andere";
 
-export type ViewMode = "gender" | "era";
+export type ViewMode =
+  | "gender"
+  | "era"
+  | "germany"
+  | "foreign"
+  | "nature"
+  | "unclassified";
+
+export type PlaceClassificationMethod =
+  | "street-name-inference"
+  | "official-record";
+
+export type PlaceClassificationConfidence = "medium" | "high";
+
+export const PLACE_CLASSIFICATION_METHOD_LABELS: Record<
+  PlaceClassificationMethod,
+  string
+> = {
+  "street-name-inference": "Aus Straßenname abgeleitet",
+  "official-record": "Durch offizielle Quelle belegt",
+};
+
+export const PLACE_CLASSIFICATION_CONFIDENCE_LABELS: Record<
+  PlaceClassificationConfidence,
+  string
+> = {
+  medium: "mittlere Sicherheit",
+  high: "hohe Sicherheit",
+};
 
 export type HistoricalEra =
   | "medieval"
@@ -106,10 +148,33 @@ export const COLORS = {
   highlight: "#DC2626",
 } as const;
 
+const PLACE_COLORS = [
+  "#2563eb",
+  "#dc2626",
+  "#059669",
+  "#ca8a04",
+  "#7c3aed",
+  "#0891b2",
+  "#ea580c",
+  "#be185d",
+] as const;
+
+export function getPlaceGroupColor(group: string): string {
+  let hash = 0;
+  for (const character of group) {
+    hash = (hash * 31 + character.charCodeAt(0)) | 0;
+  }
+  return PLACE_COLORS[Math.abs(hash) % PLACE_COLORS.length];
+}
+
+export type PersonGender = "female" | "male";
+
 export interface FilterState {
   showAllStreets: boolean;
   viewMode: ViewMode;
-  genderFilter: "all" | "female" | "male";
-  categoryFilter: StreetCategory | "all";
+  genderFilter: PersonGender | "all";
+  categoryFilters: StreetCategory[];
   eraFilter: HistoricalEra | "all";
+  placeFilters: string[];
+  natureFilters: string[];
 }
