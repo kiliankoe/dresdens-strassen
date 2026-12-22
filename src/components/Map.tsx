@@ -1,9 +1,22 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection, LineString, MultiLineString } from "geojson";
 import type { StreetProperties, ViewMode } from "../lib/types";
 import { COLORS, ERA_COLORS, getPlaceGroupColor } from "../lib/types";
+import villageBoundaryDataUrl from "../../data/village-boundaries.json?url";
+import {
+  VILLAGE_BOUNDARY_ATTRIBUTION,
+  VILLAGE_BOUNDARY_LICENSE_URL,
+  VILLAGE_BOUNDARY_SOURCE_PAGE,
+} from "../lib/village-boundaries";
+import {
+  createVillageBoundaryLayer,
+  getVillageBoundaryPaint,
+  getVillageBoundaryVisibility,
+  VILLAGE_BOUNDARY_LAYER_ID,
+  VILLAGE_BOUNDARY_SOURCE_ID,
+} from "../lib/village-boundary-layer";
 
 interface MapProps {
   data: FeatureCollection<LineString | MultiLineString, StreetProperties>;
@@ -98,6 +111,46 @@ export function Map({
 }: MapProps) {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
+  const displayedData = useRef<MapProps["data"] | null>(null);
+
+  // The load event can arrive after the user has already changed views.
+  const updateMap = useEffectEvent(() => {
+    const instance = map.current;
+    if (!instance?.getLayer("streets-line")) return;
+
+    const source = instance.getSource("streets") as maplibregl.GeoJSONSource;
+    if (displayedData.current !== data) {
+      source.setData(data);
+      displayedData.current = data;
+    }
+    instance.setPaintProperty("streets-highlight", "line-opacity", [
+      "case",
+      ["==", ["get", "strIdent"], selectedStreetId ?? ""],
+      1,
+      0,
+    ]);
+    instance.setPaintProperty(
+      "streets-line",
+      "line-color",
+      getLineColorExpression(viewMode, placeGroups, natureGroups),
+    );
+    const selectedVillage = data.features.find(
+      (feature) => feature.properties.strIdent === selectedStreetId,
+    )?.properties.villageName ?? null;
+    for (const [property, value] of Object.entries(
+      getVillageBoundaryPaint(selectedVillage),
+    )) {
+      instance.setPaintProperty(VILLAGE_BOUNDARY_LAYER_ID, property, value);
+    }
+    instance.setLayoutProperty(
+      VILLAGE_BOUNDARY_LAYER_ID,
+      "visibility",
+      getVillageBoundaryVisibility(viewMode),
+    );
+  });
+  const selectStreet = useEffectEvent((street: StreetProperties | null) => {
+    onStreetClick(street);
+  });
 
   useEffect(() => {
     if (!mapContainer.current) return;
@@ -119,9 +172,15 @@ export function Map({
     map.current.on("load", () => {
       if (!map.current) return;
 
+      map.current.addSource(VILLAGE_BOUNDARY_SOURCE_ID, {
+        type: "geojson",
+        data: villageBoundaryDataUrl,
+        attribution: `<a href="${VILLAGE_BOUNDARY_SOURCE_PAGE}" title="${VILLAGE_BOUNDARY_ATTRIBUTION}">Landeshauptstadt Dresden: Erhaltungssatzungen</a> · <a href="${VILLAGE_BOUNDARY_LICENSE_URL}">dl-de/by-2-0</a> (Auswahl)`,
+      });
+      map.current.addLayer(createVillageBoundaryLayer("gender"));
       map.current.addSource("streets", {
         type: "geojson",
-        data: data,
+        data: { type: "FeatureCollection", features: [] },
       });
 
       map.current.addLayer({
@@ -135,12 +194,7 @@ export function Map({
         paint: {
           "line-color": COLORS.highlight,
           "line-width": 10,
-          "line-opacity": [
-            "case",
-            ["==", ["get", "strIdent"], selectedStreetId ?? ""],
-            1,
-            0,
-          ],
+          "line-opacity": 0,
         },
       });
 
@@ -153,11 +207,7 @@ export function Map({
           "line-cap": "round",
         },
         paint: {
-          "line-color": getLineColorExpression(
-            viewMode,
-            placeGroups,
-            natureGroups,
-          ),
+          "line-color": COLORS.neutral,
           "line-width": 4,
           "line-opacity": 0.85,
         },
@@ -177,13 +227,14 @@ export function Map({
           "line-opacity": 0,
         },
       });
+      updateMap();
     });
 
     map.current.on("click", "streets-hitarea", (e) => {
       e.preventDefault();
       if (e.features && e.features.length > 0) {
         const feature = e.features[0];
-        onStreetClick(feature.properties as StreetProperties);
+        selectStreet(feature.properties as StreetProperties);
       }
     });
 
@@ -193,7 +244,7 @@ export function Map({
         layers: ["streets-hitarea"],
       });
       if (features.length === 0) {
-        onStreetClick(null);
+        selectStreet(null);
       }
     });
 
@@ -208,38 +259,18 @@ export function Map({
         map.current.getCanvas().style.cursor = "";
       }
     });
+
+    const instance = map.current;
+    return () => {
+      instance.remove();
+      map.current = null;
+      displayedData.current = null;
+    };
   }, []);
 
   useEffect(() => {
-    if (!map.current) return;
-
-    const source = map.current.getSource("streets") as maplibregl.GeoJSONSource;
-    if (source) {
-      source.setData(data);
-    }
-  }, [data]);
-
-  useEffect(() => {
-    if (!map.current || !map.current.isStyleLoaded()) return;
-
-    map.current.setPaintProperty("streets-highlight", "line-opacity", [
-      "case",
-      ["==", ["get", "strIdent"], selectedStreetId ?? ""],
-      1,
-      0,
-    ]);
-  }, [selectedStreetId]);
-
-  useEffect(() => {
-    if (!map.current) return;
-    if (!map.current.getLayer("streets-line")) return;
-
-    map.current.setPaintProperty(
-      "streets-line",
-      "line-color",
-      getLineColorExpression(viewMode, placeGroups, natureGroups),
-    );
-  }, [viewMode, placeGroups, natureGroups]);
+    updateMap();
+  }, [data, selectedStreetId, viewMode, placeGroups, natureGroups]);
 
   return <div ref={mapContainer} className="map-container" />;
 }
