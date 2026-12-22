@@ -26,6 +26,9 @@ export interface StreetProperties {
   plantClassificationMethod: PlaceClassificationMethod | null;
   plantClassificationConfidence: PlaceClassificationConfidence | null;
   natureGroup: string | null;
+  villageName: string | null;
+  villageClassificationMethod: PlaceClassificationMethod | null;
+  villageClassificationConfidence: PlaceClassificationConfidence | null;
 }
 
 export type StreetFeature = Feature<
@@ -50,6 +53,7 @@ export type ViewMode =
   | "germany"
   | "foreign"
   | "nature"
+  | "villages"
   | "unclassified";
 
 export type PlaceClassificationMethod =

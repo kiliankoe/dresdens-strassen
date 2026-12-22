@@ -162,6 +162,27 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
         </p>
       )}
 
+      {street.villageName && (
+        <p className="info-panel-description">
+          Alter Dorfkern: {street.villageName}
+          {street.villageClassificationMethod &&
+            street.villageClassificationConfidence && (
+              <>
+                <br />
+                Zuordnung:{" "}
+                {
+                  PLACE_CLASSIFICATION_METHOD_LABELS[
+                    street.villageClassificationMethod
+                  ]
+                }{" "}
+                ({PLACE_CLASSIFICATION_CONFIDENCE_LABELS[
+                  street.villageClassificationConfidence
+                ]})
+              </>
+            )}
+        </p>
+      )}
+
       {!street.person && (
         <p className="info-panel-no-person">
           Diese Straße ist nicht nach einer Person benannt.

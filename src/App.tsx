@@ -218,20 +218,20 @@ function App() {
 
   const natureGroups = useMemo(() => Object.keys(natureCounts), [natureCounts]);
 
-  const unclassifiedStreets = useMemo(
-    () =>
-      allData
-        ? allData.features
-            .filter((feature) => isUnclassifiedStreet(feature.properties))
-            .map((feature) => feature.properties)
-            .sort(
-              (firstStreet, secondStreet) =>
-                firstStreet.name.localeCompare(secondStreet.name, "de") ||
-                firstStreet.strIdent.localeCompare(secondStreet.strIdent),
-            )
-        : [],
-    [allData],
-  );
+  const { unclassifiedStreets, villageStreets } = useMemo(() => {
+    const streets = (allData?.features ?? [])
+      .map((feature) => feature.properties)
+      .sort(
+        (firstStreet, secondStreet) =>
+          firstStreet.name.localeCompare(secondStreet.name, "de") ||
+          firstStreet.strIdent.localeCompare(secondStreet.strIdent),
+      );
+
+    return {
+      unclassifiedStreets: streets.filter(isUnclassifiedStreet),
+      villageStreets: streets.filter((street) => street.villageName),
+    };
+  }, [allData]);
 
   useEffect(() => {
     if (filters.eraFilter !== "all" && eraCounts[filters.eraFilter] === 0) {
@@ -285,6 +285,7 @@ function App() {
         foreignCounts={foreignCounts}
         natureCounts={natureCounts}
         unclassifiedStreets={unclassifiedStreets}
+        villageStreets={villageStreets}
         selectedStreetId={selectedStreet?.strIdent ?? null}
         onStreetSelect={handleStreetClick}
         onAboutClick={() => setIsAboutOpen(true)}
