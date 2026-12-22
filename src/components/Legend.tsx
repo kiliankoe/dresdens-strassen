@@ -259,21 +259,30 @@ export function Legend({
               >
                 Europa
               </button>
-              <button
-                type="button"
-                className={`toggle-button ${filters.viewMode === "nature" ? "active" : ""}`}
-                onClick={() => handleViewModeChange("nature")}
-              >
-                Tiere & Pflanzen
-              </button>
-              <button
-                type="button"
-                className={`toggle-button ${filters.viewMode === "unclassified" ? "active" : ""}`}
-                onClick={() => handleViewModeChange("unclassified")}
-              >
-                Unklassifiziert
-              </button>
             </div>
+            <details className="legend-more">
+              <summary
+                className={`toggle-button ${filters.viewMode === "nature" || filters.viewMode === "unclassified" ? "active" : ""}`}
+              >
+                Mehr
+              </summary>
+              <div className="legend-toggle-group">
+                <button
+                  type="button"
+                  className={`toggle-button ${filters.viewMode === "nature" ? "active" : ""}`}
+                  onClick={() => handleViewModeChange("nature")}
+                >
+                  Tiere & Pflanzen
+                </button>
+                <button
+                  type="button"
+                  className={`toggle-button ${filters.viewMode === "unclassified" ? "active" : ""}`}
+                  onClick={() => handleViewModeChange("unclassified")}
+                >
+                  Unklassifiziert
+                </button>
+              </div>
+            </details>
           </div>
 
           {filters.viewMode === "gender" ? (

@@ -209,6 +209,22 @@
   border-radius: 6px;
 }
 
+.legend-more {
+  margin-top: 0.25rem;
+  padding: 0.25rem;
+  background: #f3f4f6;
+  border-radius: 6px;
+}
+
+.legend-more > summary {
+  width: fit-content;
+}
+
+.legend-more > .legend-toggle-group {
+  margin-top: 0.25rem;
+  padding: 0;
+}
+
 .toggle-button {
   flex: 1;
   padding: 0.375rem 0.75rem;
