@@ -31,7 +31,7 @@ function App() {
     showAllStreets: false,
     viewMode: "gender",
     genderFilter: "all",
-    categoryFilter: "all",
+    categoryFilters: [],
     eraFilter: "all",
     placeFilters: [],
     natureFilters: [],
@@ -55,7 +55,7 @@ function App() {
       filters.showAllStreets,
       filters.viewMode,
       filters.genderFilter,
-      filters.categoryFilter,
+      filters.categoryFilters,
       filters.eraFilter,
       filters.placeFilters,
       filters.natureFilters,
@@ -126,29 +126,29 @@ function App() {
     for (const feature of allData.features) {
       const { person, era, isFemale, category } = feature.properties;
       if (!person || !era) continue;
-
       if (filters.genderFilter === "female" && isFemale !== true) continue;
       if (filters.genderFilter === "male" && isFemale !== false) continue;
       if (
-        filters.categoryFilter !== "all" &&
-        category !== filters.categoryFilter
-      )
+        filters.categoryFilters.length > 0 &&
+        !filters.categoryFilters.includes(category!)
+      ) {
         continue;
+      }
 
       counts[era]++;
     }
 
     return counts;
-  }, [allData, filters.genderFilter, filters.categoryFilter]);
+  }, [allData, filters.genderFilter, filters.categoryFilters]);
 
   useEffect(() => {
-    if (
-      filters.categoryFilter !== "all" &&
-      categoryCounts[filters.categoryFilter] === 0
-    ) {
-      setFilters((f) => ({ ...f, categoryFilter: "all" }));
+    const categoryFilters = filters.categoryFilters.filter(
+      (category) => categoryCounts[category] > 0,
+    );
+    if (categoryFilters.length !== filters.categoryFilters.length) {
+      setFilters((f) => ({ ...f, categoryFilters }));
     }
-  }, [categoryCounts, filters.categoryFilter]);
+  }, [categoryCounts, filters.categoryFilters]);
 
   const germanyCounts = useMemo(() => {
     if (!allData) return {} as Record<string, number>;

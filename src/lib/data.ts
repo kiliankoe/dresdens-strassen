@@ -9,6 +9,7 @@ import { PLANT_BY_STREET_ID } from "./plant-data";
 import type {
   HistoricalEra,
   StreetCategory,
+  PersonGender,
   StreetFeature,
   StreetProperties,
   ViewMode,
@@ -174,8 +175,8 @@ export function filterFeatures(
   data: FeatureCollection<LineString | MultiLineString, StreetProperties>,
   showAllStreets: boolean,
   viewMode: ViewMode,
-  genderFilter: "all" | "female" | "male",
-  categoryFilter: StreetCategory | "all",
+  genderFilter: PersonGender | "all",
+  categoryFilters: StreetCategory[],
   eraFilter: HistoricalEra | "all",
   placeFilters: string[],
   natureFilters: string[] = [],
@@ -225,7 +226,9 @@ export function filterFeatures(
     if (person) {
       if (genderFilter === "female" && isFemale !== true) return false;
       if (genderFilter === "male" && isFemale !== false) return false;
-      if (categoryFilter !== "all" && category !== categoryFilter) return false;
+      if (categoryFilters.length > 0 && !categoryFilters.includes(category!)) {
+        return false;
+      }
       if (eraFilter !== "all" && era !== eraFilter) return false;
     }
 

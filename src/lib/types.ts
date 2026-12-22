@@ -167,11 +167,13 @@ export function getPlaceGroupColor(group: string): string {
   return PLACE_COLORS[Math.abs(hash) % PLACE_COLORS.length];
 }
 
+export type PersonGender = "female" | "male";
+
 export interface FilterState {
   showAllStreets: boolean;
   viewMode: ViewMode;
-  genderFilter: "all" | "female" | "male";
-  categoryFilter: StreetCategory | "all";
+  genderFilter: PersonGender | "all";
+  categoryFilters: StreetCategory[];
   eraFilter: HistoricalEra | "all";
   placeFilters: string[];
   natureFilters: string[];

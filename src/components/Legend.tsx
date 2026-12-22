@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type {
   FilterState,
   HistoricalEra,
+  PersonGender,
   StreetCategory,
   StreetProperties,
   ViewMode,
@@ -120,12 +121,12 @@ export function Legend({
       ...filters,
       viewMode: mode,
       genderFilter: mode === "gender" ? filters.genderFilter : "all",
-      categoryFilter:
+      categoryFilters:
         mode === "germany" ||
         mode === "foreign" ||
         mode === "nature" || mode === "unclassified"
-          ? "all"
-          : filters.categoryFilter,
+          ? []
+          : filters.categoryFilters,
       eraFilter: mode === "era" ? filters.eraFilter : "all",
       placeFilters:
         (mode === "germany" || mode === "foreign") &&
@@ -142,12 +143,22 @@ export function Legend({
     });
   };
 
-  const handleGenderChange = (gender: "all" | "female" | "male") => {
+  const handleGenderChange = (gender: PersonGender | "all") => {
     onFilterChange({ ...filters, genderFilter: gender });
   };
 
-  const handleCategoryChange = (category: StreetCategory | "all") => {
-    onFilterChange({ ...filters, categoryFilter: category });
+  const handleCategoryChange = (category: StreetCategory) => {
+    const categoryFilters = filters.categoryFilters.includes(category)
+      ? filters.categoryFilters.filter(
+          (selectedCategory) => selectedCategory !== category,
+        )
+      : [...filters.categoryFilters, category];
+
+    onFilterChange({ ...filters, categoryFilters });
+  };
+
+  const handleAllCategoriesChange = () => {
+    onFilterChange({ ...filters, categoryFilters: [] });
   };
 
   const handleEraChange = (era: HistoricalEra | "all") => {
@@ -447,10 +458,9 @@ export function Legend({
             <div className="legend-options">
               <label className="legend-option">
                 <input
-                  type="radio"
-                  name="category"
-                  checked={filters.categoryFilter === "all"}
-                  onChange={() => handleCategoryChange("all")}
+                  type="checkbox"
+                  checked={filters.categoryFilters.length === 0}
+                  onChange={handleAllCategoriesChange}
                 />
                 <span>Alle</span>
               </label>
@@ -460,9 +470,8 @@ export function Legend({
                   className={`legend-option${count === 0 ? " disabled" : ""}`}
                 >
                   <input
-                    type="radio"
-                    name="category"
-                    checked={filters.categoryFilter === key}
+                    type="checkbox"
+                    checked={filters.categoryFilters.includes(key)}
                     onChange={() => handleCategoryChange(key)}
                     disabled={count === 0}
                   />
