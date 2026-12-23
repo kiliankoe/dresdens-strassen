@@ -4,6 +4,8 @@ export const VILLAGE_BOUNDARY_SOURCE_URL =
   "https://kommisdd.dresden.de/net4/public/ogcapi/collections/L356/items?limit=1000";
 export const VILLAGE_BOUNDARY_SOURCE_PAGE =
   "https://kommisdd.dresden.de/net3/public/ogc.ashx?Service=Ikx&RenderHint=TargetHtml&NODEID=492&";
+export const VILLAGE_BOUNDARY_MAP_URL =
+  "https://stadtplan.dresden.de?TH=SPA_ERHALTGSATZ";
 export const VILLAGE_BOUNDARY_ATTRIBUTION =
   "Landeshauptstadt Dresden, Amt für Stadtplanung und Mobilität – Erhaltungssatzungen; Datenlizenz Deutschland – Namensnennung – Version 2.0; bearbeitete Auswahl historischer Dorfkerne";
 export const VILLAGE_BOUNDARY_LICENSE_URL =
@@ -43,14 +45,16 @@ const CURATED_AREAS: Record<string, { name: string; villages: string[] }> = {
   "H-01-08": { name: "Dorfkern Gostritz", villages: ["Gostritz"] },
   "H-01-11": { name: "Dorfkern Kaditz", villages: ["Kaditz"] },
   "H-01-12": { name: "Dorfkern Kaitz", villages: ["Kaitz"] },
-  // H-01-14 says "Kleinpestiz"; no verified alias to the annotation "Pestitz".
+  // Ordinance §1, no. 14 names Kleinpestitz and Altpestitz 1; retain the GIS spelling.
+  "H-01-14": { name: "Dorfkern Kleinpestiz", villages: ["Pestitz"] },
   "H-01-15": { name: "Dorfkern Klotzsche", villages: ["Klotzsche"] },
   "H-01-16": { name: "Dorfkern Laubegast", villages: ["Laubegast"] },
   "H-01-17": { name: "Dorfkern Leuben", villages: ["Leuben"] },
   // L356 H-01-18 explicitly names Leubnitz-Neuostra; link to Altleubnitz's
   // existing "Leubnitz" annotation without shortening the source area name.
   "H-01-18": { name: "Dorfkern Leubnitz-Neuostra", villages: ["Leubnitz"] },
-  // H-01-19 says "Leutwitz"; do not silently correct it to "Leutewitz".
+  // Ordinance §1, no. 19 names Leutewitz and Altleutewitz; retain the GIS spelling.
+  "H-01-19": { name: "Dorfkern Leutwitz", villages: ["Leutewitz"] },
   "H-01-20": { name: "Dorfkern Löbtau", villages: ["Löbtau"] },
   "H-01-21": { name: "Dorfkern Lockwitz", villages: ["Lockwitz"] },
   "H-01-23": { name: "Dorfkern Mickten", villages: ["Mickten"] },
@@ -79,6 +83,30 @@ const CURATED_AREAS: Record<string, { name: string; villages: string[] }> = {
 export const PROTECTED_VILLAGE_NAMES: ReadonlySet<string> = new Set(
   Object.values(CURATED_AREAS).flatMap((area) => area.villages),
 );
+
+export function getVillageBoundarySourceUrl(ordinanceId: string): string {
+  const url = new URL(VILLAGE_BOUNDARY_SOURCE_URL);
+  url.search = new URLSearchParams({
+    filter: `verf_nr==${JSON.stringify(ordinanceId)}`,
+  }).toString();
+  return url.toString();
+}
+
+export function getVillageBoundaryMapUrl(streetName: string): string {
+  const url = new URL(VILLAGE_BOUNDARY_MAP_URL);
+  url.searchParams.set("STRASSE", streetName);
+  return url.toString();
+}
+
+export function getVillageBoundaryAreas(village: string): VillageBoundaryProperties[] {
+  return Object.entries(CURATED_AREAS)
+    .filter(([, area]) => area.villages.includes(village))
+    .map(([ordinanceId, area]) => ({
+      ordinanceId,
+      name: area.name,
+      villages: [...area.villages],
+    }));
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
