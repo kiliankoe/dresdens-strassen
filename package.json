@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "format:streets": "node --experimental-strip-types scripts/format-streets.ts",
     "refresh:village-boundaries": "node --experimental-strip-types scripts/refresh-village-boundaries.ts",
-    "test": "node --experimental-strip-types --test scripts/format-streets.test.ts && vitest run scripts/place-data.test.ts scripts/place-evidence.test.ts scripts/village-boundaries.test.ts scripts/village-boundary-layer.test.ts scripts/url-selection.test.ts"
+    "test": "node --experimental-strip-types --test tests/format-streets.test.ts && vitest run tests/place-data.test.ts tests/place-evidence.test.ts tests/village-boundaries.test.ts tests/village-boundary-layer.test.ts tests/url-selection.test.ts"
   },
   "dependencies": {
     "maplibre-gl": "^5.15.0",

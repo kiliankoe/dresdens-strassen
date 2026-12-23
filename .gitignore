@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Local classification review notes
+/data/place-reference-review.tsv
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

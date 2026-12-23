@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { formatStreets } from "./format-streets.ts";
+import { formatStreets } from "../scripts/format-streets.ts";
 
 function collection(...features: unknown[]) {
   return { type: "FeatureCollection", features };
