@@ -1,6 +1,13 @@
 import { getSourceLabel, getStreetTriviaLink } from "../lib/street-links";
 import type { StreetProperties } from "../lib/types";
 import { CATEGORY_LABELS, COLORS, ERA_COLORS, ERA_LABELS } from "../lib/types";
+import {
+  getVillageBoundaryAreas,
+  getVillageBoundaryMapUrl,
+  getVillageBoundarySourceUrl,
+  VILLAGE_BOUNDARY_ATTRIBUTION,
+  VILLAGE_BOUNDARY_LICENSE_URL,
+} from "../lib/village-boundaries";
 
 interface InfoPanelProps {
   street: StreetProperties | null;
@@ -11,6 +18,9 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
   if (!street) return null;
 
   const triviaLink = getStreetTriviaLink(street);
+  const villageBoundaries = street.villageName
+    ? getVillageBoundaryAreas(street.villageName)
+    : [];
   const genderColor =
     street.isFemale === true
       ? COLORS.female
@@ -138,12 +148,56 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
       )}
 
       {street.villageName && (
-        <p className="info-panel-description">
-          Alter Dorfkern: {street.villageName}
-        </p>
+        <div className="info-panel-village">
+          <p className="info-panel-description">
+            Alter Dorfkern: {street.villageName}
+          </p>
+          {villageBoundaries.length > 0 && (
+            <section className="info-panel-evidence">
+              <h3>Quellen zum Umriss</h3>
+              <ul>
+                {villageBoundaries.map((area) => (
+                  <li key={area.ordinanceId}>
+                    <a
+                      href={getVillageBoundarySourceUrl(area.ordinanceId)}
+                      title={`GeoJSON-Quelldatensatz: ${area.name} (${area.ordinanceId}). ${VILLAGE_BOUNDARY_ATTRIBUTION}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Landeshauptstadt Dresden
+                    </a>
+                    <p>{area.name} · {area.ordinanceId} (GeoJSON)</p>
+                  </li>
+                ))}
+                <li>
+                  <a
+                    href={getVillageBoundaryMapUrl(street.name)}
+                    title={`Erhaltungssatzungen bei ${street.name} im Themenstadtplan Dresden`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Themenstadtplan
+                  </a>
+                  <p>Der Themenstadtplan wird zur Verfügung gestellt von www.dresden.de.</p>
+                </li>
+                <li>
+                  <a
+                    href={VILLAGE_BOUNDARY_LICENSE_URL}
+                    title="Datenlizenz Deutschland – Namensnennung – Version 2.0; bearbeitete Auswahl historischer Dorfkerne"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    dl-de/by-2-0
+                  </a>
+                </li>
+              </ul>
+              <p>Erhaltungssatzungen: Schutzgebietsgrenzen, keine historischen Ortsgrenzen.</p>
+            </section>
+          )}
+        </div>
       )}
 
-      {!street.person && !street.placeName && (
+      {!street.person && !street.placeName && !street.villageName && (
         <p className="info-panel-no-person">
           Diese Straße ist nicht nach einer Person benannt.
         </p>
