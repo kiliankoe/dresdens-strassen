@@ -36,6 +36,17 @@ function renderStreet(id: string) {
 }
 
 describe("reviewed place evidence", () => {
+  test("classifies Schweizer Straße by the inn, not Switzerland", () => {
+    const properties = street("12029");
+    expect(getStreetTaxonomy(properties)).toMatchObject({ view: "landmarks", category: "Bauwerke & Anlagen" });
+    expect(properties).toMatchObject({ placeName: null, placeGroup: null });
+    const europe = filterFeatures(parsed, false, "foreign", "all", [], "all", []);
+    expect(listStreets(europe.features).map(({ name }) => name)).not.toContain("Schweizer Straße");
+    const details = renderStreet("12029");
+    expect(details).toContain("https://www.dresden.de/de/rathaus/stadtbezirksaemter/plauen/geschichte/c_01.php");
+    expect(details).toContain("Landeshauptstadt Dresden: Südvorstadt-West");
+    expect(details).toContain("Gastwirtschaft Zum Schweizerhäuschen");
+  });
   test("covers every linked review case and allows evidence for earlier annotations", () => {
     const linkedIds = REVIEWED_PLACES
       .filter(({ hasEvidence }) => hasEvidence)

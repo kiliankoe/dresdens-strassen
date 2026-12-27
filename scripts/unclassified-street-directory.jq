@@ -1,8 +1,9 @@
 # Usage:
 #   jq -R -r --slurpfile streets data/streets.json \
+#     --rawfile persons src/lib/person-data.ts \
 #     -f scripts/unclassified-street-directory.jq data/strassenverzeichnis.csv
 #
-# Emits one TSV row per street that has no associated person in the WFS data:
+# Emits one TSV row per street with no associated person in the WFS or local annotations:
 #   Straßenschlüssel<TAB>Straßenname<TAB>Anzahl Segmente
 #
 # These streets are outside the existing gender, era, and category taxonomies.
@@ -22,6 +23,7 @@ def street:
      select((.properties.person // "") | gsub("\\s"; "") != "")
      | { (.properties.str_ident): true }
    )
+ + [$persons | scan("(?m)^  \\\"([0-9]{5})\\\":") | { (.[0]): true }]
  | add
  | if . == null then {} else . end) as $personStreetKeys
 | [., inputs | street | select(.key | test("^[0-9]+$"))]

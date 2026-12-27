@@ -8,6 +8,7 @@ export interface StreetProperties {
   taxonomyColor: string;
   stadtwikiGroup: StadtwikiGroup;
   person: string | null;
+  personSourceUrl: string | null;
   description: string | null;
   birthYear: string | null;
   deathYear: string | null;
@@ -88,6 +89,7 @@ export interface PlaceEvidenceSource {
 
 export interface PlaceEvidence {
   assessment: "documented" | "inference";
+
   sources: PlaceEvidenceSource[];
 }
 

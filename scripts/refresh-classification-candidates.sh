@@ -12,6 +12,7 @@ mkdir -p "$output_dir"
 
 jq -R -r \
   --slurpfile streets data/streets.json \
+  --rawfile persons src/lib/person-data.ts \
   --rawfile annotations src/lib/place-data.ts \
   --rawfile animals src/lib/animal-data.ts \
   --rawfile plants src/lib/plant-data.ts \

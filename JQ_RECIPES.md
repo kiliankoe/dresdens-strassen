@@ -41,11 +41,12 @@ jq -R -r \
 
 ## 2. Streets outside the person taxonomies
 
-This excludes streets with a `person` in the WFS data. These are outside the gender, era, and person-category taxonomies, but may already have a place annotation:
+This excludes streets with a `person` in the WFS data or an annotation in `src/lib/person-data.ts`. These are outside the gender, era, and person-category taxonomies, but may already have a place annotation:
 
 ```sh
 jq -R -r \
   --slurpfile streets data/streets.json \
+  --rawfile persons src/lib/person-data.ts \
   -f scripts/unclassified-street-directory.jq \
   data/strassenverzeichnis.csv
 ```
@@ -61,6 +62,7 @@ This is the primary curation list. It excludes:
 ```sh
 jq -R -r \
   --slurpfile streets data/streets.json \
+  --rawfile persons src/lib/person-data.ts \
   --rawfile annotations src/lib/place-data.ts \
   --rawfile animals src/lib/animal-data.ts \
   --rawfile plants src/lib/plant-data.ts \
@@ -75,6 +77,7 @@ Count the remaining candidates:
 ```sh
 jq -R -r \
   --slurpfile streets data/streets.json \
+  --rawfile persons src/lib/person-data.ts \
   --rawfile annotations src/lib/place-data.ts \
   --rawfile animals src/lib/animal-data.ts \
   --rawfile plants src/lib/plant-data.ts \
@@ -94,6 +97,7 @@ Search unresolved streets without materializing the complete result:
 ```sh
 jq -R -r \
   --slurpfile streets data/streets.json \
+  --rawfile persons src/lib/person-data.ts \
   --rawfile annotations src/lib/place-data.ts \
   --rawfile animals src/lib/animal-data.ts \
   --rawfile plants src/lib/plant-data.ts \
@@ -109,6 +113,7 @@ Search for likely German town-derived forms:
 ```sh
 jq -R -r \
   --slurpfile streets data/streets.json \
+  --rawfile persons src/lib/person-data.ts \
   --rawfile annotations src/lib/place-data.ts \
   --rawfile animals src/lib/animal-data.ts \
   --rawfile plants src/lib/plant-data.ts \
@@ -128,6 +133,7 @@ Pass a small, reviewed set of likely place forms to `rg`. For example, a Saxon s
 ```sh
 jq -R -r \
   --slurpfile streets data/streets.json \
+  --rawfile persons src/lib/person-data.ts \
   --rawfile annotations src/lib/place-data.ts \
   --rawfile animals src/lib/animal-data.ts \
   --rawfile plants src/lib/plant-data.ts \
@@ -147,6 +153,7 @@ Use the person-only list—not the fully unresolved list—when reviewing Dresde
 ```sh
 jq -R -r \
   --slurpfile streets data/streets.json \
+  --rawfile persons src/lib/person-data.ts \
   -f scripts/unclassified-street-directory.jq \
   data/strassenverzeichnis.csv \
   | rg -i 'Übigauer|Pillnitzer|Prohliser|Striesener|Klotzscher|Blasewitzer|Gorbitzer|Weixdorfer|Zschertnitzer'

@@ -79,7 +79,7 @@ These place-like names were deliberately **not** added as towns:
 | Ullersdorf-Langebrücker Straße | References both Sachsen and Dresden; one place-group field cannot faithfully express both. |
 | Rehefelder Straße | Names the hunting lodge Rehefeld, not simply the settlement. |
 | Frankenbergstraße | Field parcel, not the town. |
-| Schweizer Straße | Restaurant reference, not Switzerland. |
+| Schweizer Straße | Named after the Schweizerhäuschen inn, not Switzerland. |
 | Wartburgstraße; Königsteinstraße | Castle/fortress references, not towns. |
 
 Mountains, rocks, valleys, islands and broad country/region names (for example Südtiroler Straße, Steirische Straße, Spreewalder Straße and Österreicher Straße) were outside this settlement-focused pass. No new taxonomy or blanket automatic name rule was introduced.

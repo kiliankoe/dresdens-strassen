@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { getPlaceWikipediaLink, getStreetTriviaLink } from "../lib/street-links";
 import { listStreetTaxonomies } from "../lib/data";
+import { THEME_BY_STREET_ID } from "../lib/theme-data";
 import type { StreetProperties, ViewMode } from "../lib/types";
 import {
   CATEGORY_LABELS,
@@ -27,6 +28,7 @@ export function InfoPanel({ street, onClose, viewMode = "all" }: InfoPanelProps)
   if (!street) return null;
 
   const taxonomies = listStreetTaxonomies(street, viewMode);
+  const themeSources = THEME_BY_STREET_ID[street.strIdent]?.sources;
   const triviaLinks = street.routeCode ? [] : [
     getStreetTriviaLink(street),
     getPlaceWikipediaLink(street),
@@ -94,6 +96,14 @@ export function InfoPanel({ street, onClose, viewMode = "all" }: InfoPanelProps)
             <p className="info-panel-description">{street.description}</p>
           )}
 
+          {street.personSourceUrl && (
+            <p className="info-panel-trivia">
+              <a href={street.personSourceUrl} target="_blank" rel="noopener noreferrer">
+                Quelle zur Namensherkunft
+              </a>
+            </p>
+          )}
+
           {(street.birthYear || street.deathYear) && (
             <span className="info-panel-years">
               {street.birthYear && `* ${street.birthYear}`}
@@ -137,6 +147,7 @@ export function InfoPanel({ street, onClose, viewMode = "all" }: InfoPanelProps)
         </p>
       )}
 
+
       {street.animal && street.animalGroup && (
         <p className="info-panel-description">
           Tier: {street.animal} · {street.animalGroup}
@@ -154,6 +165,20 @@ export function InfoPanel({ street, onClose, viewMode = "all" }: InfoPanelProps)
           {THEME_VIEW_LABELS[street.themeView]}: {street.themeSubject} ·{" "}
           {street.themeGroup}
         </p>
+      )}
+
+      {!!themeSources?.length && (
+        <section className="info-panel-evidence">
+          <h3>Quellen zur Namensherkunft</h3>
+          <ul>
+            {themeSources.map(({ url, title, note }) => (
+              <li key={url}>
+                <a href={url} target="_blank" rel="noopener noreferrer">{title}</a>
+                <p>{note}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {street.villageName && (

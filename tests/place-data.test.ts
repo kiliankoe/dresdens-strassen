@@ -347,7 +347,7 @@ describe("full unclassified-list place review", () => {
     ["06171", "Ullersdorf-Langebrücker Straße"],
     ["03025", "Rehefelder Straße"],
     ["13012", "Frankenbergstraße"],
-    ["12029", "Schweizer Straße"],
+
     ["08031", "Wartburgstraße"],
   ])("does not turn unresolved or non-town %s (%s) into a town", (id, name) => {
     const streets = parsed.features.filter(

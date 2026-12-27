@@ -1,6 +1,7 @@
 import type {
   PlaceClassificationConfidence,
   PlaceClassificationMethod,
+  PlaceEvidenceSource,
   ThemeViewMode,
 } from "./types";
 import { getPlaceGroupColor } from "./types";
@@ -46,9 +47,11 @@ export interface ThemeAnnotation {
   subject: string;
   classificationMethod: PlaceClassificationMethod;
   classificationConfidence: PlaceClassificationConfidence;
+  sources?: PlaceEvidenceSource[];
 }
 
-type ThemeReference = Pick<ThemeAnnotation, "view" | "group" | "subject">;
+type ThemeReference = Pick<ThemeAnnotation, "view" | "group" | "subject" | "sources"> &
+  Partial<Pick<ThemeAnnotation, "classificationMethod" | "classificationConfidence">>;
 
 const STREET_NAME_INFERENCE = {
   classificationMethod: "street-name-inference",
@@ -77,6 +80,11 @@ const mining = (subject: string) => history("Bergbau", subject);
 const myth = (subject: string) => history("Mythen, Sagen & Werke", subject);
 const event = (subject: string) => history("Ereignisse & Ideale", subject);
 const people = (subject: string) => history("Völker", subject);
+const sourced = (reference: ThemeReference): ThemeReference => ({
+  ...reference,
+  classificationMethod: "source-backed",
+  classificationConfidence: "high",
+});
 
 // Keys must stay five-digit WFS IDs on their own lines; the jq candidate
 // scripts scan for them.
@@ -109,6 +117,9 @@ const THEME_REFERENCES: Record<string, ThemeReference> = {
   "10065": mountain("Rauenstein"),
   "10077": mountain("Luchberg"),
   "10277": mountain("Gohrisch"),
+  "10336": sourced(mountain("Augustusberg bei Bad Gottleuba")),
+  "11003": sourced(mountain("Anstieg zur Südhöhe")),
+  "12021": sourced(mountain("Hahneberg")),
   "12114": mountain("Collm"),
   "12120": mountain("Windberg"),
 
@@ -184,6 +195,18 @@ const THEME_REFERENCES: Record<string, ThemeReference> = {
   "11200": building("Lugturm"),
   "11201": building("Lugturm"),
   "12016": building("Brauerei Feldschlößchen"),
+  "12029": sourced({
+    ...building("Gastwirtschaft Zum Schweizerhäuschen"),
+    sources: [{
+      title: "Landeshauptstadt Dresden: Südvorstadt-West",
+      url: "https://www.dresden.de/de/rathaus/stadtbezirksaemter/plauen/geschichte/c_01.php",
+      note: "Die Schweizer Straße gab dem späteren Villenviertel seinen Namen.",
+    }, {
+      title: "Stadtwiki Dresden: Schweizerhäuschen",
+      url: "https://www.stadtwikidd.de/wiki/Schweizerh%C3%A4uschen",
+      note: "Die Straße ist nach der Gastwirtschaft Zum Schweizerhäuschen benannt.",
+    }],
+  }),
   "12046": building("Hofmühle"),
   "12108": building("Brauerei Felsenkeller"),
   "12113": building("Heidenschanze"),
@@ -241,6 +264,7 @@ const THEME_REFERENCES: Record<string, ThemeReference> = {
   "09129": church("Kirche"),
   "11008": church("Lukaskirche"),
   "11030": church("Lukaskirche"),
+  "12033": sourced(church("Kloster Altzella (historischer Zellescher Weg)")),
   "13101": church("Kapelle"),
   "14522": church("Kirche"),
 

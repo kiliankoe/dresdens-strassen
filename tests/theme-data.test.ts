@@ -62,6 +62,26 @@ describe("theme annotations", () => {
     }
   });
 
+  test.each([
+    ["10336", "landmarks", "Berge & Felsen", "Augustusberg bei Bad Gottleuba"],
+    ["11003", "landmarks", "Berge & Felsen", "Anstieg zur Südhöhe"],
+    ["12021", "landmarks", "Berge & Felsen", "Hahneberg"],
+    ["12029", "landmarks", "Bauwerke & Anlagen", "Gastwirtschaft Zum Schweizerhäuschen"],
+    ["12033", "history", "Kirche & Religion", "Kloster Altzella (historischer Zellescher Weg)"],
+  ] as const)("uses the documented namesake for %s", (id, view, group, subject) => {
+    const data = streetsWithId(id);
+    expect(data.features.length).toBeGreaterThan(0);
+    for (const { properties } of data.features) {
+      expect(properties).toMatchObject({
+        person: null,
+        themeView: view,
+        themeGroup: group,
+        themeSubject: subject,
+        themeClassificationMethod: "source-backed",
+      });
+    }
+  });
+
   test("does not overlap with other taxonomies", () => {
     for (const id of Object.keys(THEME_BY_STREET_ID)) {
       expect(PLACE_BY_STREET_ID[id], id).toBeUndefined();

@@ -1,6 +1,7 @@
 # Usage:
 #   jq -R -r \
 #     --slurpfile streets data/streets.json \
+#     --rawfile persons src/lib/person-data.ts \
 #     --rawfile annotations src/lib/place-data.ts \
 #     --rawfile animals src/lib/animal-data.ts \
 #     --rawfile plants src/lib/plant-data.ts \
@@ -13,9 +14,8 @@
 # place, animal, plant, old village centre, or theme annotation:
 #   Straßenschlüssel<TAB>Straßenname<TAB>Anzahl Segmente
 #
-# `place-data.ts`, `animal-data.ts`, `plant-data.ts`, `village-data.ts`, and
-# `theme-data.ts` are the sources of truth for annotations. Their object keys must remain
-# five-digit WFS street identifiers on their own lines in the respective `*_REFERENCES` objects.
+# Annotation keys in src/lib/*-data.ts must stay five-digit WFS street
+# identifiers on their own lines.
 #
 # Descriptive location names beginning with a German preposition are omitted:
 # Am, An der/dem/den, Auf der/dem/den, Bei, Im, In der/dem/den, Zum, Zur,
@@ -46,6 +46,7 @@ def descriptive_location_name:
      select((.properties.person // "") | gsub("\\s"; "") != "")
      | .properties.str_ident
    )
+ + [$persons | scan("(?m)^  \\\"([0-9]{5})\\\":") | .[0]]
  | key_set) as $personStreetKeys
 | ($annotations
    | [scan("(?m)^  \\\"([0-9]{5})\\\":") | .[0]]

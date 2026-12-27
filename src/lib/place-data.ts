@@ -1312,6 +1312,7 @@ const PLACE_REFERENCES: Record<string, PlaceReference> = {
   "09320": foreignTown("Tirol", "Österreich"),
   "10161": foreignTown("Südtirol", "Italien"),
   "10174": foreignTown("Siebenbürgen", "Rumänien"),
+
 };
 
 export const PLACE_BY_STREET_ID = Object.fromEntries(

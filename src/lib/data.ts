@@ -4,6 +4,7 @@ import type {
   MultiLineString,
 } from "geojson";
 import { ANIMAL_BY_STREET_ID } from "./animal-data";
+import { PERSON_BY_STREET_ID } from "./person-data";
 import { PLACE_BY_STREET_ID } from "./place-data";
 import { PLANT_BY_STREET_ID } from "./plant-data";
 import { getThemeGroupColor, THEME_BY_STREET_ID } from "./theme-data";
@@ -108,8 +109,9 @@ export function parseGeoJSON(
 ): FeatureCollection<LineString | MultiLineString, StreetProperties> {
   const features: StreetFeature[] = geojson.features.map((feature) => {
     const raw = feature.properties;
-    const hasPerson = Boolean(raw.person?.trim());
-    const isFemale = hasPerson ? raw.weiblich === "ja" : null;
+    const personAnnotation = raw.person?.trim() ? undefined : PERSON_BY_STREET_ID[raw.str_ident];
+    const person = personAnnotation?.person ?? (raw.person?.trim() ? raw.person : null);
+    const deathYear = personAnnotation ? personAnnotation.deathYear ?? null : parseYear(raw.gest);
     const place = PLACE_BY_STREET_ID[raw.str_ident];
     const animal = ANIMAL_BY_STREET_ID[raw.str_ident];
     const plant = PLANT_BY_STREET_ID[raw.str_ident];
@@ -138,14 +140,15 @@ export function parseGeoJSON(
         routeCode: getRouteCode(raw.strasse, raw.str_ident) ?? null,
         taxonomyColor: COLORS.neutral,
         stadtwikiGroup: getStadtwikiGroup(raw.strasse),
-        person: hasPerson ? raw.person : null,
-        description: raw.zusatz || null,
-        birthYear: parseYear(raw.geb),
-        deathYear: parseYear(raw.gest),
-        deathNote: parseDeathNote(raw.gest),
-        isFemale,
-        category: hasPerson ? categorizeStreet(raw.zusatz) : null,
-        era: hasPerson ? classifyEra(parseYear(raw.gest)) : null,
+        person,
+        personSourceUrl: personAnnotation?.sourceUrl ?? null,
+        description: personAnnotation?.description ?? (raw.zusatz || null),
+        birthYear: personAnnotation ? personAnnotation.birthYear ?? null : parseYear(raw.geb),
+        deathYear,
+        deathNote: personAnnotation ? null : parseDeathNote(raw.gest),
+        isFemale: personAnnotation?.isFemale ?? (person ? raw.weiblich === "ja" : null),
+        category: personAnnotation?.category ?? (person ? categorizeStreet(raw.zusatz) : null),
+        era: person ? classifyEra(deathYear) : null,
         placeName: place?.place ?? null,
         placeGroup: place?.group ?? null,
         placeKind: place?.kind ?? null,
