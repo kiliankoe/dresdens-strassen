@@ -1,10 +1,11 @@
 /// <reference types="vite/client" />
+import { createRequire } from "node:module";
 import type { LayerSpecification } from "maplibre-gl";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Map as StreetMap } from "../src/components/Map";
 import { ROUTE_COLORS } from "../src/lib/data";
 import { STADTWIKI_GROUPS } from "../src/lib/street-links";
-import { COLORS, getPlaceGroupColor } from "../src/lib/types";
+import { COLORS } from "../src/lib/types";
 import { getVillageBoundaryPaint, VILLAGE_BOUNDARY_LAYER_ID } from "../src/lib/village-boundary-layer";
 
 type Props = Parameters<typeof StreetMap>[0];
@@ -139,9 +140,6 @@ function props(overrides: Partial<Props> = {}): Props {
     selectedStreetId: "first",
     onStreetClick: vi.fn(),
     viewMode: "gender",
-    placeGroups: ["Deutschland"],
-    natureGroups: ["Tiere"],
-    themeGroups: ["Berge & Felsen"],
     ...overrides,
   };
 }
@@ -175,24 +173,24 @@ afterEach(() => {
 });
 
 describe("map theme lifecycle", () => {
-  test("colors unclassified streets by Stadtwiki result", () => {
-    const map = render(props({ viewMode: "unclassified" }));
+  test("uses each feature's category color and falls back to gray", () => {
+    const map = render(props({ viewMode: "all" }));
     map.emit("style.load");
-    const palette = Object.entries(STADTWIKI_GROUPS).flatMap(([group, { color }]) => [group, color]);
-    expect(map.layers.get("streets-line")?.paint).toMatchObject({
-      "line-color": ["match", ["get", "stadtwikiGroup"], ...palette, COLORS.neutral],
-    });
-    expect(new Set(Object.values(STADTWIKI_GROUPS).map(({ color }) => color)).size).toBe(3);
+    const paint = map.layers.get("streets-line")?.paint;
+    const lineColor = paint && "line-color" in paint ? paint["line-color"] : undefined;
+    const localRequire = createRequire(import.meta.url);
+    const spec = createRequire(localRequire.resolve("maplibre-gl"))("@maplibre/maplibre-gl-style-spec");
+    const compile = (expression: unknown) => {
+      const compiled = spec.createPropertyExpression(expression, spec.latest.paint_line["line-color"]);
+      expect(compiled.result).toBe("success");
+      return (properties: Record<string, unknown>) => compiled.value.evaluate({ zoom: 14 }, { type: 2, properties });
+    };
+    const evaluate = compile(lineColor);
+    expect(evaluate({ taxonomyColor: ROUTE_COLORS.BAB })).toEqual(compile(ROUTE_COLORS.BAB)({}));
+    expect(evaluate({ taxonomyColor: STADTWIKI_GROUPS.found.color })).toEqual(compile(STADTWIKI_GROUPS.found.color)({}));
+    expect(evaluate({})).toEqual(compile(COLORS.neutral)({}));
   });
 
-  test("colors Verkehrswege by the same route palette as the legend", () => {
-    const map = render(props({ viewMode: "routes" }));
-    map.emit("style.load");
-    expect(map.layers.get("streets-line")?.paint).toMatchObject({
-      "line-color": ["match", ["get", "routeCode"], ...Object.entries(ROUTE_COLORS).flat(), COLORS.neutral],
-    });
-    expect(new Set(Object.values(ROUTE_COLORS)).size).toBe(Object.keys(ROUTE_COLORS).length);
-  });
   test.each(["light", "dark"] as const)("starts with the %s basemap and latest state after delayed initial load", (theme) => {
     let current = props({ theme });
     const map = render(current);
@@ -202,7 +200,7 @@ describe("map theme lifecycle", () => {
     render(current);
     map.emit("style.load");
     expectOverlays(map, current);
-    expect(map.layers.get("streets-line")?.paint).toMatchObject({ "line-color": ["literal", getPlaceGroupColor("Alte Dorfkerne")] });
+    expect(map.layers.get("streets-line")?.paint).toMatchObject({ "line-color": ["to-color", ["get", "taxonomyColor"], COLORS.neutral] });
     expect(map.setStyle).not.toHaveBeenCalled();
   });
 
@@ -222,7 +220,7 @@ describe("map theme lifecycle", () => {
       map.emit("style.load");
       expectOverlays(map, current);
       expect(map.layers.get("streets-line")?.paint).toMatchObject({
-        "line-color": ["case", ["==", ["get", "isFemale"], true], COLORS.female, ["==", ["get", "isFemale"], false], COLORS.male, COLORS.neutral],
+        "line-color": ["to-color", ["get", "taxonomyColor"], COLORS.neutral],
       });
     }
     expect(FakeMap.instances).toHaveLength(1);
@@ -244,22 +242,22 @@ describe("map theme lifecycle", () => {
     map.emit("style.load");
     expectOverlays(map, current);
 
-    current = { ...current, theme: "dark", viewMode: "germany", placeGroups: ["Sachsen"] };
+    current = { ...current, theme: "dark", viewMode: "germany" };
     render(current);
-    current = { ...current, theme: "light", viewMode: "nature", natureGroups: ["Pflanzen"] };
+    current = { ...current, theme: "light", viewMode: "nature" };
     render(current);
-    current = { ...current, data: streetData("third", "Pestitz"), selectedStreetId: null, natureGroups: ["Tiere", "Pflanzen"] };
+    current = { ...current, data: streetData("third", "Pestitz"), selectedStreetId: null };
     render(current);
     map.emit("style.load");
     expectOverlays(map, current);
     expect(map.layers.get("streets-line")?.paint).toMatchObject({
-      "line-color": ["match", ["get", "natureGroup"], "Tiere", getPlaceGroupColor("Tiere"), "Pflanzen", getPlaceGroupColor("Pflanzen"), COLORS.neutral],
+      "line-color": ["to-color", ["get", "taxonomyColor"], COLORS.neutral],
     });
-    current = { ...current, selectedStreetId: "third", viewMode: "germany", placeGroups: ["Sachsen", "Bayern"] };
+    current = { ...current, selectedStreetId: "third", viewMode: "germany" };
     render(current);
     expectOverlays(map, current);
     expect(map.layers.get("streets-line")?.paint).toMatchObject({
-      "line-color": ["match", ["get", "placeGroup"], "Sachsen", getPlaceGroupColor("Sachsen"), "Bayern", getPlaceGroupColor("Bayern"), COLORS.neutral],
+      "line-color": ["to-color", ["get", "taxonomyColor"], COLORS.neutral],
     });
     expect(map.setStyle).toHaveBeenCalledTimes(4);
   });

@@ -11,6 +11,7 @@ import {
   getUrlSelectionSnapshot,
   readUrlSelection,
   subscribeToUrlSelection,
+  toggleViewMode,
   updateUrlSelection,
   type UrlSelection,
 } from "../src/lib/url-selection";
@@ -18,7 +19,7 @@ import {
 const BASE_URL = "https://example.com/maps/dresden";
 const MODES: ViewMode[] = [
   "gender", "era", "germany", "foreign", "nature", "landmarks", "history",
-  "villages", "routes", "unclassified",
+  "villages", "routes", "unclassified", "all",
 ];
 
 function selection(
@@ -68,6 +69,12 @@ afterEach(() => {
 });
 
 describe("URL selection codec", () => {
+  test.each(MODES.filter((mode) => mode !== "all"))("deselects %s and clears its filters", (mode) => {
+    const active = selection({ viewMode: mode, categoryFilters: ["musiker"], routeFilters: ["BAB"] }).filters;
+    const reset = toggleViewMode(active, mode);
+    expect(reset).toEqual(selection({ viewMode: "all" }).filters);
+    expect(toggleViewMode(reset, mode)).toEqual(selection({ viewMode: mode }).filters);
+  });
   test.each(["", "?", "?unrelated=value"])("restores defaults from %j", (search) => {
     expect(readUrlSelection(search)).toEqual(selection());
   });

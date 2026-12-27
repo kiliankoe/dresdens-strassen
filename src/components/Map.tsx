@@ -3,15 +3,7 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection, LineString, MultiLineString } from "geojson";
 import type { StreetProperties, ViewMode } from "../lib/types";
-import {
-  COLORS,
-  ERA_COLORS,
-  getPlaceGroupColor,
-  isThemeView,
-} from "../lib/types";
-import { getThemeGroupColor } from "../lib/theme-data";
-import { ROUTE_COLORS } from "../lib/data";
-import { STADTWIKI_GROUPS } from "../lib/street-links";
+import { COLORS } from "../lib/types";
 import villageBoundaryDataUrl from "../../data/village-boundaries.json?url";
 import {
   VILLAGE_BOUNDARY_ATTRIBUTION,
@@ -32,106 +24,11 @@ interface MapProps {
   onStreetClick: (properties: StreetProperties | null) => void;
   selectedStreetId: string | null;
   viewMode: ViewMode;
-  placeGroups: string[];
-  natureGroups: string[];
-  themeGroups: string[];
 }
 
-function getLineColorExpression(
-  viewMode: ViewMode,
-  placeGroups: string[],
-  natureGroups: string[],
-  themeGroups: string[],
-): maplibregl.ExpressionSpecification {
-  if (viewMode === "gender") {
-    return [
-      "case",
-      ["==", ["get", "isFemale"], true],
-      COLORS.female,
-      ["==", ["get", "isFemale"], false],
-      COLORS.male,
-      COLORS.neutral,
-    ];
-  }
-
-  if (viewMode === "germany" || viewMode === "foreign") {
-    return [
-      "match",
-      ["get", "placeGroup"],
-      ...placeGroups.flatMap((group) => [group, getPlaceGroupColor(group)]),
-      COLORS.neutral,
-    ] as unknown as maplibregl.ExpressionSpecification;
-  }
-
-  if (viewMode === "nature") {
-    return [
-      "match",
-      ["get", "natureGroup"],
-      ...natureGroups.flatMap((group) => [group, getPlaceGroupColor(group)]),
-      COLORS.neutral,
-    ] as unknown as maplibregl.ExpressionSpecification;
-  }
-
-  if (isThemeView(viewMode)) {
-    if (themeGroups.length === 0) return ["literal", COLORS.neutral];
-    return [
-      "match",
-      ["get", "themeGroup"],
-      ...themeGroups.flatMap((group) => [group, getThemeGroupColor(group)]),
-      COLORS.neutral,
-    ] as unknown as maplibregl.ExpressionSpecification;
-  }
-
-  if (viewMode === "villages") {
-    return ["literal", getPlaceGroupColor("Alte Dorfkerne")];
-  }
-
-  if (viewMode === "routes") {
-    return [
-      "match",
-      ["get", "routeCode"],
-      ...Object.entries(ROUTE_COLORS).flat(),
-      COLORS.neutral,
-    ] as unknown as maplibregl.ExpressionSpecification;
-  }
-
-  if (viewMode === "unclassified") {
-    return [
-      "match",
-      ["get", "stadtwikiGroup"],
-      ...Object.entries(STADTWIKI_GROUPS).flatMap(([group, { color }]) => [group, color]),
-      COLORS.neutral,
-    ] as unknown as maplibregl.ExpressionSpecification;
-  }
-
-  return [
-    "match",
-    ["get", "era"],
-    "medieval",
-    ERA_COLORS.medieval,
-    "century16",
-    ERA_COLORS.century16,
-    "century17",
-    ERA_COLORS.century17,
-    "century18",
-    ERA_COLORS.century18,
-    "preUnification",
-    ERA_COLORS.preUnification,
-    "wilhelmine",
-    ERA_COLORS.wilhelmine,
-    "weimar",
-    ERA_COLORS.weimar,
-    "thirdReich",
-    ERA_COLORS.thirdReich,
-    "gdr",
-    ERA_COLORS.gdr,
-    "postReunification",
-    ERA_COLORS.postReunification,
-    "unknown",
-    ERA_COLORS.unknown,
-    COLORS.neutral,
-  ];
-}
+const STREET_LINE_COLOR: maplibregl.ExpressionSpecification = [
+  "to-color", ["get", "taxonomyColor"], COLORS.neutral,
+];
 
 const DRESDEN_CENTER: [number, number] = [13.7372, 51.0504];
 const INITIAL_ZOOM = 12;
@@ -146,9 +43,6 @@ export function Map({
   onStreetClick,
   selectedStreetId,
   viewMode,
-  placeGroups,
-  natureGroups,
-  themeGroups,
 }: MapProps) {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -182,11 +76,6 @@ export function Map({
       1,
       0,
     ]);
-    instance.setPaintProperty(
-      "streets-line",
-      "line-color",
-      getLineColorExpression(viewMode, placeGroups, natureGroups, themeGroups),
-    );
     const selectedVillage = data.features.find(
       (feature) => feature.properties.strIdent === selectedStreetId,
     )?.properties.villageName ?? null;
@@ -269,9 +158,10 @@ export function Map({
           layout: {
             "line-join": "round",
             "line-cap": "round",
+            "line-sort-key": ["case", ["==", ["get", "taxonomyColor"], COLORS.neutral], 0, 1],
           },
           paint: {
-            "line-color": COLORS.neutral,
+            "line-color": STREET_LINE_COLOR,
             "line-width": 4,
             "line-opacity": 0.85,
           },
@@ -345,7 +235,7 @@ export function Map({
 
   useEffect(() => {
     updateMap();
-  }, [data, selectedStreetId, viewMode, placeGroups, natureGroups, themeGroups]);
+  }, [data, selectedStreetId, viewMode]);
 
   return <div ref={mapContainer} className="map-container" />;
 }

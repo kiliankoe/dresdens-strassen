@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { InfoPanel } from "../src/components/InfoPanel.tsx";
 import { Legend } from "../src/components/Legend.tsx";
-import { filterFeatures, getRouteCode, listStreets, parseGeoJSON, type WFSGeoJSON } from "../src/lib/data.ts";
+import { filterFeatures, getRouteCode, getStreetTaxonomy, listStreets, parseGeoJSON, ROUTE_COLORS, type WFSGeoJSON } from "../src/lib/data.ts";
 import { PLACE_BY_STREET_ID } from "../src/lib/place-data.ts";
 import { PLACE_EVIDENCE_BY_STREET_ID } from "../src/lib/place-evidence.ts";
 import { PLACE_EVIDENCE_A_G } from "../src/lib/place-evidence/a-g.ts";
@@ -202,6 +202,35 @@ describe("routes and unclassified streets", () => {
         onThemeChange() {}, onFilterChange() {}, onStreetSelect() {}, onAboutClick() {},
       }));
     }
+
+  test("shows the full dataset with no active taxonomy and retains category colors", () => {
+    const legend = renderGroups("?view=all");
+    expect(legend).toContain("Alle Straßen");
+    expect(legend).not.toContain('aria-pressed="true"');
+    expect(filterFeatures(parsed, false, "all", "female", ["musiker"], "gdr", ["Sachsen"]))
+      .toBe(parsed);
+    const bridge = street("07004");
+    expect(bridge.taxonomyColor).toBe(ROUTE_COLORS.Brücken);
+    expect(getStreetTaxonomy(bridge)).toMatchObject({ taxonomy: "Verkehrswege", category: "Brücken" });
+    expect(renderStreet("07004")).toContain("<strong>Verkehrswege</strong> · Brücken");
+    expect(renderStreet("13012")).toContain("<strong>Unklassifiziert</strong> · Ohne Zuordnung");
+    expect(street("13012").taxonomyColor).not.toBe(bridge.taxonomyColor);
+  });
+
+  test("lists both person and era categories, with the map taxonomy first", () => {
+    const example = listStreets(parsed.features).find(({ person, era }) => person && era && era !== "unknown");
+    if (!example) throw new Error("Missing street with a person and era");
+
+    for (const viewMode of ["gender", "era"] as const) {
+      const html = renderToStaticMarkup(createElement(InfoPanel, { street: example, viewMode, onClose() {} }));
+      const first = viewMode === "gender" ? "Personen" : "Epoche";
+      const other = viewMode === "gender" ? "Epoche" : "Personen";
+      expect(html).toContain(`<strong>${first}</strong> · ${getStreetTaxonomy(example, viewMode).category}`);
+      expect(html).toContain(`<strong>${other}</strong>`);
+      expect(html.indexOf(`<strong>${first}</strong>`)).toBeLessThan(html.indexOf("Kartenfarbe"));
+      expect(html.indexOf("Kartenfarbe")).toBeLessThan(html.indexOf(`<strong>${other}</strong>`));
+    }
+  });
 
   test("renders every view toggle without a separate disclosure", () => {
     const legend = renderGroups("");

@@ -6,10 +6,10 @@ import type {
 import { ANIMAL_BY_STREET_ID } from "./animal-data";
 import { PLACE_BY_STREET_ID } from "./place-data";
 import { PLANT_BY_STREET_ID } from "./plant-data";
-import { THEME_BY_STREET_ID } from "./theme-data";
+import { getThemeGroupColor, THEME_BY_STREET_ID } from "./theme-data";
 import { VILLAGE_BY_STREET_ID } from "./village-data";
-import { isThemeView } from "./types";
-import { getStadtwikiGroup } from "./street-links";
+import { COLORS, ERA_COLORS, ERA_LABELS, getPlaceGroupColor, isThemeView, THEME_VIEW_LABELS } from "./types";
+import { getStadtwikiGroup, STADTWIKI_GROUPS } from "./street-links";
 import type {
   HistoricalEra,
   StreetCategory,
@@ -128,14 +128,15 @@ export function parseGeoJSON(
             coordinates: feature.geometry.coordinates as number[][],
           };
 
-    return {
-      type: "Feature" as const,
+    const parsed: StreetFeature = {
+      type: "Feature",
       geometry,
       properties: {
         strIdent: raw.str_ident,
         name: raw.strasse,
         nameShort: raw.strasse_kurz,
         routeCode: getRouteCode(raw.strasse) ?? null,
+        taxonomyColor: COLORS.neutral,
         stadtwikiGroup: getStadtwikiGroup(raw.strasse),
         person: hasPerson ? raw.person : null,
         description: raw.zusatz || null,
@@ -170,6 +171,8 @@ export function parseGeoJSON(
         themeClassificationConfidence: theme?.classificationConfidence ?? null,
       },
     };
+    parsed.properties.taxonomyColor = getStreetTaxonomy(parsed.properties).color;
+    return parsed;
   });
 
   return { type: "FeatureCollection", features };
@@ -204,6 +207,59 @@ export function getRouteCode(name: string): string | undefined {
   if (/^(?:Schwebebahn|Standseilbahn)(?:\s|$)/iu.test(name)) return "Bergbahnen";
   if (NAMED_BRIDGES.has(name)) return "Brücken";
   return /^(BL|ÖFW|BAB|ÖW|ÖRW|WW)(?=\s|\d|$)/iu.exec(name)?.[1].toUpperCase();
+}
+
+interface StreetTaxonomy {
+  view: ViewMode;
+  taxonomy: string;
+  category: string;
+  color: string;
+}
+
+export function listStreetTaxonomies(street: StreetProperties, viewMode: ViewMode = "all"): StreetTaxonomy[] {
+  const groups: StreetTaxonomy[] = [];
+  if (street.routeCode) {
+    groups.push({ view: "routes", taxonomy: "Verkehrswege", category: street.routeCode,
+      color: ROUTE_COLORS[street.routeCode as keyof typeof ROUTE_COLORS] });
+  }
+  if (street.villageName) {
+    groups.push({ view: "villages", taxonomy: "Alte Dorfkerne", category: street.villageName,
+      color: getPlaceGroupColor("Alte Dorfkerne") });
+  }
+  if (street.person) {
+    groups.push({ view: "gender", taxonomy: "Personen", category: street.isFemale ? "Weiblich" : "Männlich",
+      color: street.isFemale ? COLORS.female : COLORS.male });
+    if (street.era && street.era !== "unknown") {
+      groups.push({ view: "era", taxonomy: "Epoche", category: ERA_LABELS[street.era], color: ERA_COLORS[street.era] });
+    }
+  }
+  if (street.themeView && street.themeGroup) {
+    groups.push({ view: street.themeView, taxonomy: THEME_VIEW_LABELS[street.themeView], category: street.themeGroup,
+      color: getThemeGroupColor(street.themeGroup) });
+  }
+  if (street.natureGroup) {
+    groups.push({ view: "nature", taxonomy: "Tiere & Pflanzen", category: street.natureGroup,
+      color: getPlaceGroupColor(street.natureGroup) });
+  }
+  if (street.placeGroup && street.placeKind) {
+    const foreign = street.placeKind === "country";
+    groups.push({ view: foreign ? "foreign" : "germany", taxonomy: foreign ? "Europa" : "Deutschland",
+      category: street.placeGroup, color: getPlaceGroupColor(street.placeGroup) });
+  }
+  if (viewMode === "unclassified" && isUnclassifiedStreet(street)) {
+    const { label, color } = STADTWIKI_GROUPS[street.stadtwikiGroup];
+    return [{ view: "unclassified", taxonomy: "Unklassifiziert", category: label, color }];
+  }
+  if (groups.length === 0) {
+    return [{ view: "unclassified", taxonomy: "Unklassifiziert", category: "Ohne Zuordnung", color: COLORS.neutral }];
+  }
+  const activeIndex = groups.findIndex(({ view }) => view === viewMode);
+  if (activeIndex > 0) groups.unshift(...groups.splice(activeIndex, 1));
+  return groups;
+}
+
+export function getStreetTaxonomy(street: StreetProperties, viewMode: ViewMode = "all"): StreetTaxonomy {
+  return listStreetTaxonomies(street, viewMode)[0];
 }
 
 export function isUnclassifiedStreet(street: StreetProperties): boolean {
@@ -244,6 +300,8 @@ export function filterFeatures(
   routeFilters: string[] = [],
   stadtwikiFilters: string[] = [],
 ): FeatureCollection<LineString | MultiLineString, StreetProperties> {
+  if (viewMode === "all") return data;
+
   const filtered = data.features.filter((feature) => {
     const {
       person,

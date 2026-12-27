@@ -5,6 +5,7 @@ export interface StreetProperties {
   name: string;
   nameShort: string;
   routeCode: string | null;
+  taxonomyColor: string;
   stadtwikiGroup: StadtwikiGroup;
   person: string | null;
   description: string | null;
@@ -56,6 +57,7 @@ export type StreetCategory =
   | "andere";
 
 export type ViewMode =
+  | "all"
   | "gender"
   | "era"
   | "germany"

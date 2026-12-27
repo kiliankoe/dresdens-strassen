@@ -29,6 +29,7 @@ import {
   THEME_VIEW_LABELS,
 } from "../lib/types";
 import { getThemeGroupColor } from "../lib/theme-data";
+import { toggleViewMode } from "../lib/url-selection";
 
 interface LegendProps {
   themePreference: ThemePreference;
@@ -80,6 +81,7 @@ export function Legend({
   onAboutClick,
 }: LegendProps) {
   const [isExpanded, setIsExpanded] = useState(getInitialExpandedState);
+  const isAllView = filters.viewMode === "all";
   const isVillageView = filters.viewMode === "villages";
   const activeThemeView = isThemeView(filters.viewMode) ? filters.viewMode : null;
   const isRouteView = filters.viewMode === "routes";
@@ -206,38 +208,8 @@ export function Legend({
     0,
   );
 
-  const handleViewModeChange = (mode: ViewMode) => {
-    onFilterChange({
-      ...filters,
-      viewMode: mode,
-      genderFilter: mode === "gender" ? filters.genderFilter : "all",
-      categoryFilters:
-        mode === "gender" || mode === "era" ? filters.categoryFilters : [],
-      eraFilter: mode === "era" ? filters.eraFilter : "all",
-      placeFilters:
-        (mode === "germany" || mode === "foreign") &&
-        mode === filters.viewMode
-          ? filters.placeFilters
-          : [],
-      natureFilters:
-        mode === "nature" && mode === filters.viewMode
-          ? filters.natureFilters
-          : [],
-      themeFilters:
-        isThemeView(mode) && mode === filters.viewMode
-          ? filters.themeFilters
-          : [],
-      routeFilters: mode === "routes" && isRouteView ? filters.routeFilters : [],
-      stadtwikiFilters: mode === "unclassified" && isUnclassifiedView ? filters.stadtwikiFilters : [],
-      showAllStreets:
-        mode === "unclassified" ||
-        mode === "nature" ||
-        mode === "villages" ||
-        mode === "routes" ||
-        isThemeView(mode)
-          ? false
-          : filters.showAllStreets,
-    });
+  const handleViewModeChange = (mode: Exclude<ViewMode, "all">) => {
+    onFilterChange(toggleViewMode(filters, mode));
   };
 
   const handleGenderChange = (gender: PersonGender | "all") => {
@@ -332,6 +304,7 @@ export function Legend({
               <button
                 type="button"
                 className={`toggle-button ${filters.viewMode === "gender" ? "active" : ""}`}
+                aria-pressed={filters.viewMode === "gender"}
                 onClick={() => handleViewModeChange("gender")}
               >
                 Personen
@@ -339,6 +312,7 @@ export function Legend({
               <button
                 type="button"
                 className={`toggle-button ${filters.viewMode === "era" ? "active" : ""}`}
+                aria-pressed={filters.viewMode === "era"}
                 onClick={() => handleViewModeChange("era")}
               >
                 Epoche
@@ -346,6 +320,7 @@ export function Legend({
               <button
                 type="button"
                 className={`toggle-button ${filters.viewMode === "germany" ? "active" : ""}`}
+                aria-pressed={filters.viewMode === "germany"}
                 onClick={() => handleViewModeChange("germany")}
               >
                 Deutschland
@@ -353,6 +328,7 @@ export function Legend({
               <button
                 type="button"
                 className={`toggle-button ${filters.viewMode === "foreign" ? "active" : ""}`}
+                aria-pressed={filters.viewMode === "foreign"}
                 onClick={() => handleViewModeChange("foreign")}
               >
                 Europa
@@ -360,6 +336,7 @@ export function Legend({
               <button
                 type="button"
                 className={`toggle-button ${filters.viewMode === "nature" ? "active" : ""}`}
+                aria-pressed={filters.viewMode === "nature"}
                 onClick={() => handleViewModeChange("nature")}
               >
                 Tiere & Pflanzen
@@ -369,6 +346,7 @@ export function Legend({
                   key={mode}
                   type="button"
                   className={`toggle-button ${filters.viewMode === mode ? "active" : ""}`}
+                  aria-pressed={filters.viewMode === mode}
                   onClick={() => handleViewModeChange(mode)}
                 >
                   {THEME_VIEW_LABELS[mode]}
@@ -377,6 +355,7 @@ export function Legend({
               <button
                 type="button"
                 className={`toggle-button ${isVillageView ? "active" : ""}`}
+                aria-pressed={isVillageView}
                 onClick={() => handleViewModeChange("villages")}
               >
                 Alte Dorfkerne
@@ -384,6 +363,7 @@ export function Legend({
               <button
                 type="button"
                 className={`toggle-button ${isRouteView ? "active" : ""}`}
+                aria-pressed={isRouteView}
                 onClick={() => handleViewModeChange("routes")}
               >
                 Verkehrswege
@@ -391,6 +371,7 @@ export function Legend({
               <button
                 type="button"
                 className={`toggle-button ${isUnclassifiedView ? "active" : ""}`}
+                aria-pressed={isUnclassifiedView}
                 onClick={() => handleViewModeChange("unclassified")}
               >
                 Unklassifiziert
@@ -632,7 +613,7 @@ export function Legend({
                 ))}
               </div>
             </section>
-          ) : (
+          ) : isVillageView && (
             <section className="legend-section">
               <h3>Alte Dorfkerne</h3>
               <p className="legend-description">
@@ -689,11 +670,7 @@ export function Legend({
             </section>
           )}
 
-          {filters.viewMode !== "germany" &&
-            filters.viewMode !== "foreign" &&
-            filters.viewMode !== "nature" &&
-            !activeThemeView &&
-            !hasStreetSummary && (
+          {(filters.viewMode === "gender" || filters.viewMode === "era") && (
             <section className="legend-section">
               <h3>Kategorie</h3>
             <div className="legend-options">
@@ -727,7 +704,7 @@ export function Legend({
             </section>
           )}
 
-          {!hasStreetSummary && filters.viewMode !== "nature" && !activeThemeView && (
+          {!isAllView && !hasStreetSummary && filters.viewMode !== "nature" && !activeThemeView && (
             <section className="legend-section">
               <label className="legend-option">
                 <input
@@ -742,7 +719,7 @@ export function Legend({
 
           {showStreetList && <section className="legend-section" aria-labelledby="legend-streets-title">
             <h3 id="legend-streets-title">
-              Straßen {!hasStreetSummary && <span className="count">({listedStreets.length})</span>}
+              {isAllView ? "Alle Straßen" : "Straßen"} {!hasStreetSummary && <span className="count">({listedStreets.length})</span>}
             </h3>
             {listedStreets.length === 0 ? (
               <p className="legend-description">Keine Straßen für diese Auswahl.</p>

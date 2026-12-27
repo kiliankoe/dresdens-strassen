@@ -1,5 +1,6 @@
 import { getSourceLabel, getStreetTriviaLink } from "../lib/street-links";
-import type { StreetProperties } from "../lib/types";
+import { listStreetTaxonomies } from "../lib/data";
+import type { StreetProperties, ViewMode } from "../lib/types";
 import {
   CATEGORY_LABELS,
   COLORS,
@@ -18,11 +19,13 @@ import {
 interface InfoPanelProps {
   street: StreetProperties | null;
   onClose: () => void;
+  viewMode?: ViewMode;
 }
 
-export function InfoPanel({ street, onClose }: InfoPanelProps) {
+export function InfoPanel({ street, onClose, viewMode = "all" }: InfoPanelProps) {
   if (!street) return null;
 
+  const taxonomies = listStreetTaxonomies(street, viewMode);
   const triviaLink = street.routeCode ? null : getStreetTriviaLink(street);
   const villageBoundaries = street.villageName
     ? getVillageBoundaryAreas(street.villageName)
@@ -52,6 +55,15 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
       </button>
 
       <h2 className="info-panel-title">{street.name}</h2>
+      <ul className="info-panel-taxonomies" aria-label="Taxonomien und Kategorien">
+        {taxonomies.map(({ view, taxonomy, category, color }, index) => (
+          <li key={view} className="info-panel-taxonomy">
+            <span className="color-indicator" style={{ backgroundColor: color }} aria-hidden="true" />
+            <span><strong>{taxonomy}</strong> · {category}</span>
+            {index === 0 && taxonomies.length > 1 && <span className="info-panel-taxonomy-map">Kartenfarbe</span>}
+          </li>
+        ))}
+      </ul>
       {triviaLink && (
         <p className="info-panel-trivia">
           <a

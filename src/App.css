@@ -393,6 +393,27 @@
   padding-right: 2rem;
 }
 
+.info-panel-taxonomies {
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.5rem;
+}
+
+.info-panel-taxonomy {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.info-panel-taxonomy-map {
+  margin-left: auto;
+  font-size: 0.75rem;
+}
+
 .info-panel-trivia {
   margin-bottom: 0.75rem;
   color: var(--color-text-secondary);

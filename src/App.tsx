@@ -15,6 +15,7 @@ import { Legend } from "./components/Legend";
 import { Map } from "./components/Map";
 import {
   filterFeatures,
+  getStreetTaxonomy,
   isUnclassifiedStreet,
   listStreets,
   parseGeoJSON,
@@ -111,7 +112,7 @@ function App() {
 
   const filteredData = useMemo(() => {
     if (!allData) return null;
-    return filterFeatures(
+    const filtered = filterFeatures(
       allData,
       filters.showAllStreets,
       filters.viewMode,
@@ -124,6 +125,17 @@ function App() {
       filters.routeFilters,
       filters.stadtwikiFilters,
     );
+    if (filters.viewMode === "all") return filtered;
+    return {
+      ...filtered,
+      features: filtered.features.map((feature) => {
+        const { color } = getStreetTaxonomy(feature.properties, filters.viewMode);
+        return color === feature.properties.taxonomyColor ? feature : {
+          ...feature,
+          properties: { ...feature.properties, taxonomyColor: color },
+        };
+      }),
+    };
   }, [allData, filters]);
 
   const stats = useMemo(() => {
@@ -246,10 +258,6 @@ function App() {
     return counts;
   }, [allData]);
 
-  const placeGroups = useMemo(
-    () => [...new Set([...Object.keys(germanyCounts), ...Object.keys(foreignCounts)])],
-    [foreignCounts, germanyCounts],
-  );
 
   const natureCounts = useMemo(() => {
     if (!allData) return {} as Record<string, number>;
@@ -263,7 +271,6 @@ function App() {
     return counts;
   }, [allData]);
 
-  const natureGroups = useMemo(() => Object.keys(natureCounts), [natureCounts]);
 
   const themeCounts = useMemo(() => {
     const counts: Record<ThemeViewMode, Record<string, number>> = {
@@ -278,10 +285,6 @@ function App() {
     return counts;
   }, [allData]);
 
-  const themeGroups = useMemo(
-    () => Object.values(themeCounts).flatMap((counts) => Object.keys(counts)),
-    [themeCounts],
-  );
 
   const { routeCounts, stadtwikiCounts } = useMemo(() => {
     const routeCounts: Record<string, number> = {};
@@ -340,9 +343,7 @@ function App() {
         onStreetClick={handleStreetClick}
         selectedStreetId={selectedStreet?.strIdent ?? null}
         viewMode={filters.viewMode}
-        placeGroups={placeGroups}
-        natureGroups={natureGroups}
-        themeGroups={themeGroups}
+
       />
       <Legend
         themePreference={themePreference}
@@ -363,7 +364,7 @@ function App() {
         onStreetSelect={handleStreetClick}
         onAboutClick={() => setIsAboutOpen(true)}
       />
-      <InfoPanel street={selectedStreet} onClose={handleCloseInfo} />
+      <InfoPanel street={selectedStreet} onClose={handleCloseInfo} viewMode={filters.viewMode} />
       <AboutModal
         isOpen={isAboutOpen}
         onClose={() => setIsAboutOpen(false)}

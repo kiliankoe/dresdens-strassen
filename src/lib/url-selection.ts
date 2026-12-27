@@ -15,6 +15,7 @@ export interface UrlSelection {
 }
 
 const VIEW_MODES: Record<ViewMode, true> = {
+  all: true,
   gender: true,
   era: true,
   germany: true,
@@ -96,6 +97,18 @@ export function getActiveFilters(filters: FilterState): FilterState {
     stadtwikiFilters: viewMode === "unclassified" ? filters.stadtwikiFilters : [],
     showAllStreets: isPersonView || isPlaceView ? filters.showAllStreets : false,
   };
+}
+
+export function toggleViewMode(filters: FilterState, mode: Exclude<ViewMode, "all">): FilterState {
+  return getActiveFilters({
+    ...filters,
+    viewMode: filters.viewMode === mode ? "all" : mode,
+    placeFilters: [],
+    natureFilters: [],
+    themeFilters: [],
+    routeFilters: [],
+    stadtwikiFilters: [],
+  });
 }
 
 export function getUrlForSelection(
