@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { ThemePreference } from "../lib/theme";
 import {
   PROTECTED_VILLAGE_NAMES,
   VILLAGE_BOUNDARY_ATTRIBUTION,
@@ -24,6 +25,8 @@ import {
 } from "../lib/types";
 
 interface LegendProps {
+  themePreference: ThemePreference;
+  onThemeChange: (preference: ThemePreference) => void;
   filters: FilterState;
   onFilterChange: (filters: FilterState) => void;
   stats: {
@@ -50,6 +53,8 @@ const getInitialExpandedState = () => {
 };
 
 export function Legend({
+  themePreference,
+  onThemeChange,
   filters,
   onFilterChange,
   stats,
@@ -612,6 +617,27 @@ export function Legend({
                 <span>Alle Straßen anzeigen</span>
               </label>
             )}
+            <fieldset className="theme-picker">
+              <legend>Darstellung</legend>
+              <div className="legend-toggle-group">
+                {([
+                  ["system", "System"],
+                  ["light", "Hell"],
+                  ["dark", "Dunkel"],
+                ] as const).map(([value, label]) => (
+                  <label key={value} className="theme-option">
+                    <input
+                      type="radio"
+                      name="theme"
+                      value={value}
+                      checked={themePreference === value}
+                      onChange={() => onThemeChange(value)}
+                    />
+                    <span className="toggle-button">{label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <button className="about-button" onClick={onAboutClick}>
               Über das Projekt
             </button>

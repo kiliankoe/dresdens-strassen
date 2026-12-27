@@ -11,7 +11,14 @@
   --color-male: #d97706;
   --color-neutral: #6b7280;
   --color-highlight: #dc2626;
+  color-scheme: light;
   --color-bg: #ffffff;
+  --color-page: #f2f3f0;
+  --color-bg-muted: #f3f4f6;
+  --color-bg-hover: #f9fafb;
+  --color-link: #7c3aed;
+  --color-focus: #7c3aed;
+  --map-icon-filter: none;
   --color-text: #1f2937;
   --color-text-secondary: #6b7280;
   --color-border: #e5e7eb;
@@ -24,11 +31,28 @@
     system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #191d24;
+  --color-page: #0c0c0c;
+  --color-bg-muted: #262c36;
+  --color-bg-hover: #303846;
+  --color-text: #f3f4f6;
+  --color-text-secondary: #adb7c6;
+  --color-border: #3c4553;
+  --color-link: #c4b5fd;
+  --color-focus: #c4b5fd;
+  --map-icon-filter: invert(1);
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.2);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.4), 0 4px 6px -4px rgb(0 0 0 / 0.4);
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
-  background-color: rgb(242, 243, 240);
+  background-color: var(--color-page);
   width: 100%;
   height: 100%;
 }
@@ -51,6 +75,11 @@ body {
 button {
   font-family: inherit;
   cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 input[type="radio"],
