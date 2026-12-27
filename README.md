@@ -10,4 +10,6 @@ In dieser Ansicht markieren gestrichelte Umrisse zusätzlich **geschützte Dorfk
 
 Die aktuelle Ansicht, ihre Filter und die ausgewählte Straße stehen in der URL. Beispielsweise öffnet `?view=villages&street=13099` die Dorfkernansicht mit Altgorbitz. Straßen werden über ihre stabile ID referenziert. Links lassen sich teilen und neu laden; Zurück/Vorwärts stellt vorherige Auswahlen wieder her. Standardwerte werden weggelassen. Weitere Filter verwenden `gender`, `category`, `era`, `place`, `nature` und `all=1`; Mehrfachauswahlen wiederholen den jeweiligen Parameter.
 
+Unter **Darstellung** in der Legende lässt sich zwischen **System**, **Hell** und **Dunkel** wechseln. Standardmäßig folgen Oberfläche und Basiskarte dem Betriebssystem. Die Auswahl wird lokal gespeichert und nicht über die URL geteilt; Filter, Kartenausschnitt und Straßenauswahl bleiben beim Wechsel erhalten.
+
 Straßen und Schutzgebietsgrenzen werden wöchentlich per GitHub Action aktualisiert. Damit hier wirklich nur Änderungen an den Straßendaten getracked werden, werden noch sich öfter ändernde Metadaten (`fme_transfer_date` und `id`) entfernt, siehe `scripts/format-streets.ts`.

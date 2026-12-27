@@ -19,6 +19,12 @@ import {
   parseGeoJSON,
   type WFSGeoJSON,
 } from "./lib/data";
+import {
+  getResolvedTheme,
+  getThemePreference,
+  setThemePreference,
+  subscribeToTheme,
+} from "./lib/theme";
 import type {
   FilterState,
   HistoricalEra,
@@ -39,6 +45,8 @@ type StreetData = FeatureCollection<
 >;
 
 function App() {
+  const themePreference = useSyncExternalStore(subscribeToTheme, getThemePreference);
+  const theme = useSyncExternalStore(subscribeToTheme, getResolvedTheme);
   const [allData, setAllData] = useState<StreetData | null>(null);
   const [loadError, setLoadError] = useState(false);
 
@@ -300,6 +308,7 @@ function App() {
   return (
     <div className="app">
       <Map
+        theme={theme}
         data={filteredData}
         onStreetClick={handleStreetClick}
         selectedStreetId={selectedStreet?.strIdent ?? null}
@@ -308,6 +317,8 @@ function App() {
         natureGroups={natureGroups}
       />
       <Legend
+        themePreference={themePreference}
+        onThemeChange={setThemePreference}
         filters={filters}
         onFilterChange={setFilters}
         stats={stats}
