@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
   filterFeatures,
+  listStreets,
   parseGeoJSON,
   type WFSGeoJSON,
 } from "../src/lib/data.ts";
@@ -30,6 +31,26 @@ function feature(
     },
   };
 }
+
+test("lists filtered streets alphabetically, once per ID rather than per segment or name", () => {
+  const data = parseGeoJSON({
+    type: "FeatureCollection",
+    features: [
+      feature("14380", "Amselgrund"),
+      feature("07045", "Amselsteg"),
+      feature("04043", "Amselweg"),
+      feature("04043", "Amselweg"),
+      feature("06114", "Eichhörnchenweg"),
+      feature("10137", "Amselweg"),
+    ].reverse(),
+  });
+  const visible = filterFeatures(data, false, "nature", "all", [], "all", [], ["Vögel"]);
+
+  expect(listStreets(visible.features).map(({ strIdent }) => strIdent)).toEqual([
+    "14380", "07045", "04043", "10137",
+  ]);
+  expect(visible.features).toHaveLength(5);
+});
 
 describe("village annotations", () => {
   test.each([
@@ -266,7 +287,7 @@ describe("full unclassified-list place review", () => {
   );
   const parsed = parseGeoJSON(snapshot);
   test("keeps a unique regression case for every reviewed addition", () => {
-    expect(REVIEWED_PLACES).toHaveLength(443);
+    expect(REVIEWED_PLACES).toHaveLength(460);
     expect(new Set(REVIEWED_PLACES.map(({ id }) => id)).size)
       .toBe(REVIEWED_PLACES.length);
     for (const { id, name, place, group } of REVIEWED_PLACES) {
@@ -326,7 +347,7 @@ describe("full unclassified-list place review", () => {
     ["06171", "Ullersdorf-Langebrücker Straße"],
     ["03025", "Rehefelder Straße"],
     ["13012", "Frankenbergstraße"],
-    ["12029", "Schweizer Straße"],
+
     ["08031", "Wartburgstraße"],
   ])("does not turn unresolved or non-town %s (%s) into a town", (id, name) => {
     const streets = parsed.features.filter(

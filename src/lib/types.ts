@@ -4,7 +4,11 @@ export interface StreetProperties {
   strIdent: string;
   name: string;
   nameShort: string;
+  routeCode: string | null;
+  taxonomyColor: string;
+  stadtwikiGroup: StadtwikiGroup;
   person: string | null;
+  personSourceUrl: string | null;
   description: string | null;
   birthYear: string | null;
   deathYear: string | null;
@@ -30,6 +34,11 @@ export interface StreetProperties {
   villageName: string | null;
   villageClassificationMethod: PlaceClassificationMethod | null;
   villageClassificationConfidence: PlaceClassificationConfidence | null;
+  themeView: ThemeViewMode | null;
+  themeGroup: string | null;
+  themeSubject: string | null;
+  themeClassificationMethod: PlaceClassificationMethod | null;
+  themeClassificationConfidence: PlaceClassificationConfidence | null;
 }
 
 export type StreetFeature = Feature<
@@ -49,13 +58,28 @@ export type StreetCategory =
   | "andere";
 
 export type ViewMode =
+  | "all"
   | "gender"
   | "era"
   | "germany"
   | "foreign"
   | "nature"
+  | "landmarks"
+  | "history"
   | "villages"
+  | "routes"
   | "unclassified";
+
+export type ThemeViewMode = Extract<ViewMode, "landmarks" | "history">;
+
+export const THEME_VIEW_LABELS: Record<ThemeViewMode, string> = {
+  landmarks: "Landschaft & Wahrzeichen",
+  history: "Stadtgeschichte",
+};
+
+export function isThemeView(viewMode: ViewMode): viewMode is ThemeViewMode {
+  return viewMode === "landmarks" || viewMode === "history";
+}
 
 export interface PlaceEvidenceSource {
   title: string;
@@ -65,6 +89,7 @@ export interface PlaceEvidenceSource {
 
 export interface PlaceEvidence {
   assessment: "documented" | "inference";
+
   sources: PlaceEvidenceSource[];
 }
 
@@ -179,6 +204,7 @@ export function getPlaceGroupColor(group: string): string {
 }
 
 export type PersonGender = "female" | "male";
+export type StadtwikiGroup = "found" | "missing" | "unknown";
 
 export interface FilterState {
   showAllStreets: boolean;
@@ -188,4 +214,7 @@ export interface FilterState {
   eraFilter: HistoricalEra | "all";
   placeFilters: string[];
   natureFilters: string[];
+  themeFilters: string[];
+  routeFilters: string[];
+  stadtwikiFilters: string[];
 }

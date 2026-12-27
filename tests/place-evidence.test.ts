@@ -3,13 +3,16 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { InfoPanel } from "../src/components/InfoPanel.tsx";
-import { parseGeoJSON, type WFSGeoJSON } from "../src/lib/data.ts";
+import { Legend } from "../src/components/Legend.tsx";
+import { filterFeatures, getRouteCode, getStreetTaxonomy, listStreets, parseGeoJSON, ROUTE_COLORS, type WFSGeoJSON } from "../src/lib/data.ts";
 import { PLACE_BY_STREET_ID } from "../src/lib/place-data.ts";
 import { PLACE_EVIDENCE_BY_STREET_ID } from "../src/lib/place-evidence.ts";
 import { PLACE_EVIDENCE_A_G } from "../src/lib/place-evidence/a-g.ts";
 import { PLACE_EVIDENCE_H_P } from "../src/lib/place-evidence/h-p.ts";
 import { PLACE_EVIDENCE_Q_Z } from "../src/lib/place-evidence/q-z.ts";
-import { getSourceLabel, getStreetTriviaLink } from "../src/lib/street-links.ts";
+import { getStadtwikiTitle, getStreetTriviaLink } from "../src/lib/street-links.ts";
+import { readUrlSelection } from "../src/lib/url-selection.ts";
+import type { HistoricalEra, StreetCategory } from "../src/lib/types.ts";
 import { REVIEWED_PLACES } from "./fixtures/place-review-cases.ts";
 
 const snapshot: WFSGeoJSON = JSON.parse(
@@ -33,6 +36,17 @@ function renderStreet(id: string) {
 }
 
 describe("reviewed place evidence", () => {
+  test("classifies Schweizer Straße by the inn, not Switzerland", () => {
+    const properties = street("12029");
+    expect(getStreetTaxonomy(properties)).toMatchObject({ view: "landmarks", category: "Bauwerke & Anlagen" });
+    expect(properties).toMatchObject({ placeName: null, placeGroup: null });
+    const europe = filterFeatures(parsed, false, "foreign", "all", [], "all", []);
+    expect(listStreets(europe.features).map(({ name }) => name)).not.toContain("Schweizer Straße");
+    const details = renderStreet("12029");
+    expect(details).toContain("https://www.dresden.de/de/rathaus/stadtbezirksaemter/plauen/geschichte/c_01.php");
+    expect(details).toContain("Landeshauptstadt Dresden: Südvorstadt-West");
+    expect(details).toContain("Gastwirtschaft Zum Schweizerhäuschen");
+  });
   test("covers every linked review case and allows evidence for earlier annotations", () => {
     const linkedIds = REVIEWED_PLACES
       .filter(({ hasEvidence }) => hasEvidence)
@@ -166,21 +180,141 @@ describe("reviewed place evidence", () => {
   });
 });
 
-describe("short source labels", () => {
-  test.each([
-    ["https://www.stadtwikidd.de/wiki/Brixener_Stra%C3%9Fe", "Stadtwiki"],
-    ["https://de.wikipedia.org/wiki/Brixen", "Wikipedia"],
-    ["https://de.wikisource.org/wiki/Hantzsch:Birkenhainer_Stra%C3%9Fe", "Wikisource"],
-    ["https://commons.wikimedia.org/wiki/Category:Dresden", "Wikimedia Commons"],
-    ["https://www.dresdner-stadtteile.info/", "Dresdner Stadtteile"],
-    ["https://www.bruehl-baden.de/", "Gemeinde Brühl"],
-    ["https://example.org/article", "example.org"],
-  ])("labels %s as %s", (url, label) => {
-    expect(getSourceLabel(url)).toBe(label);
+
+describe("routes and unclassified streets", () => {
+  function renderGroups(search: string) {
+      const { filters } = readUrlSelection(search);
+      const filtered = filterFeatures(parsed, false, filters.viewMode, "all", [], "all", [], [], [], filters.routeFilters, filters.stadtwikiFilters);
+      return renderToStaticMarkup(createElement(Legend, {
+        filters,
+        themePreference: "system",
+        stats: { total: 0, namedAfterPerson: 0, female: 0, male: 0 },
+        categoryCounts: {} as Record<StreetCategory, number>,
+        eraCounts: {} as Record<HistoricalEra, number>,
+        germanyCounts: {}, foreignCounts: {}, natureCounts: {},
+        themeCounts: { landmarks: {}, history: {} },
+        routeCounts: { BAB: 16, "Straba-Gleis": 9 },
+        stadtwikiCounts: { found: 630, missing: 11, unknown: 0 },
+        listedStreets: listStreets(filtered.features),
+        selectedStreetId: null,
+        onThemeChange() {}, onFilterChange() {}, onStreetSelect() {}, onAboutClick() {},
+      }));
+    }
+
+  test("shows the full dataset with no active taxonomy and retains category colors", () => {
+    const legend = renderGroups("?view=all");
+    expect(legend).toContain("Alle Straßen");
+    expect(legend).not.toContain('aria-pressed="true"');
+    expect(filterFeatures(parsed, false, "all", "female", ["musiker"], "gdr", ["Sachsen"]))
+      .toBe(parsed);
+    const bridge = street("07004");
+    expect(bridge.taxonomyColor).toBe(ROUTE_COLORS.Brücken);
+    expect(getStreetTaxonomy(bridge)).toMatchObject({ taxonomy: "Verkehrswege", category: "Brücken" });
+    expect(renderStreet("07004")).toContain("<strong>Verkehrswege</strong> · Brücken");
+    expect(renderStreet("13012")).toContain("<strong>Unklassifiziert</strong> · Ohne Zuordnung");
+    expect(street("13012").taxonomyColor).not.toBe(bridge.taxonomyColor);
+  });
+
+  test("lists both person and era categories, with the map taxonomy first", () => {
+    const example = listStreets(parsed.features).find(({ person, era }) => person && era && era !== "unknown");
+    if (!example) throw new Error("Missing street with a person and era");
+
+    for (const viewMode of ["gender", "era"] as const) {
+      const html = renderToStaticMarkup(createElement(InfoPanel, { street: example, viewMode, onClose() {} }));
+      const first = viewMode === "gender" ? "Personen" : "Epoche";
+      const other = viewMode === "gender" ? "Epoche" : "Personen";
+      expect(html).toContain(`<strong>${first}</strong> · ${getStreetTaxonomy(example, viewMode).category}`);
+      expect(html).toContain(`<strong>${other}</strong>`);
+      expect(html.indexOf(`<strong>${first}</strong>`)).toBeLessThan(html.indexOf("Kartenfarbe"));
+      expect(html.indexOf("Kartenfarbe")).toBeLessThan(html.indexOf(`<strong>${other}</strong>`));
+    }
+  });
+
+  test("renders every view toggle without a separate disclosure", () => {
+    const legend = renderGroups("");
+    expect(legend).not.toContain("<details");
+    expect(legend).toContain(">Alte Dorfkerne</button>");
+    expect(legend).toContain(">Verkehrswege</button>");
+    expect(legend).toContain(">Unklassifiziert</button>");
+  });
+
+  test("shows route lists only for checked groups", () => {
+    const all = renderGroups("?view=routes");
+    expect(all).not.toContain("legend-street-list");
+    const selected = renderGroups("?view=routes&route=Straba-Gleis");
+    expect(selected).toContain("Straba-Gleis-Hellerau");
+    expect(selected).not.toContain("BAB A13");
+  });
+  test("shows only the selected Stadtwiki group and hides the empty unresolved group", () => {
+    const all = renderGroups("?view=unclassified");
+    expect(all).not.toContain("legend-street-list");
+    expect(all).not.toContain("Stadtwiki offen");
+    const missing = renderGroups("?view=unclassified&wiki=missing");
+    expect(missing).toContain("Einsteinstraße (Trachau)");
+    expect(missing).not.toContain("1.Steinweg");
+    expect(missing).not.toContain("Grenzweg (SW)");
+    expect(missing).not.toContain("Frankenbergstraße");
+    const found = renderGroups("?view=unclassified&wiki=found");
+    expect(found).toContain("Frankenbergstraße");
+    expect(found).toContain("1.Steinweg");
+    expect(found).toContain("Grenzweg (SW)");
+  });
+
+
+  test("limits Verkehrswege to the selected route groups", () => {
+    const filtered = filterFeatures(parsed, false, "routes", "all", [], "all", [], [], [], ["BAB", "Straba-Gleis"]);
+    const codes = listStreets(filtered.features).map(({ routeCode }) => routeCode);
+    expect(new Set(codes)).toEqual(new Set(["BAB", "Straba-Gleis"]));
+  });
+  test("puts route prefixes in their own view, outside the unclassified view", () => {
+    const routes = listStreets(filterFeatures(parsed, false, "routes", "all", [], "all", []).features);
+    const unclassified = listStreets(filterFeatures(parsed, false, "unclassified", "all", [], "all", []).features);
+    expect(routes.length).toBeGreaterThan(0);
+    expect(routes.every(({ routeCode }) => routeCode !== null && Object.hasOwn(ROUTE_COLORS, routeCode))).toBe(true);
+    expect(unclassified.every(({ routeCode }) => !routeCode)).toBe(true);
+    expect(getRouteCode("öw  1 - Cossebaude")).toBe("ÖW");
+    expect(getRouteCode("Blumenstraße")).toBeUndefined();
+    expect(getRouteCode("Straba-Gleis-Hellerau")).toBe("Straba-Gleis");
+    expect(getRouteCode("Straba-Gleisweg")).toBeUndefined();
+    expect(getRouteCode("öfw100 - Strehlen")).toBe("ÖFW");
+    expect(getRouteCode("ÖFW121- Loschwitz/Neustadt")).toBe("ÖFW");
+    expect(getRouteCode("Schwebebahn Loschwitz-Oberloschwitz")).toBe("Bergbahnen");
+    expect(getRouteCode("Standseilbahn Loschwitz - WHirsch")).toBe("Bergbahnen");
+    expect(getRouteCode("Albertbrücke")).toBe("Brücken");
+    expect(getRouteCode("Brückenstraße")).toBeUndefined();
+    expect(getRouteCode("Bergbahnstraße")).toBeUndefined();
   });
 });
 
 describe("street trivia links", () => {
+  test("omits Stadtwiki links for every Verkehrswege group", () => {
+    const routes = filterFeatures(parsed, false, "routes", "all", [], "all", []);
+    const examples = new Map(routes.features.map(({ properties }) => [properties.routeCode, properties]));
+    expect(examples.size).toBe(Object.keys(ROUTE_COLORS).length);
+    for (const { strIdent } of examples.values()) {
+      expect(renderStreet(strIdent)).not.toContain("stadtwikidd.de");
+    }
+  });
+  test("links to the street list’s targets, including district titles and redirects", () => {
+    expect(getStadtwikiTitle("Badstraße (LB)")).toBe("Badstraße (Langebrück)");
+    expect(getStadtwikiTitle("1.Steinweg")).toBe("1. Steinweg");
+    expect(getStadtwikiTitle("Straße des 17.Juni")).toBe("Straße des 17. Juni");
+    expect(getStadtwikiTitle("Emanuel-Goldberg-Platz")).toBe("Emanuel-Goldberg-Platz");
+    expect(getStadtwikiTitle("Dorfstraße (CB)")).toBe("Dorfstraße (Gohlis)");
+    expect(getStadtwikiTitle("Dorfstraße")).toBe("Dorfstraße (Niedersedlitz)");
+    expect(getStadtwikiTitle("Hornweg (SW)")).toBe("Hornweg");
+    expect(getStadtwikiTitle("Augustusweg (Trachau)")).toBe("Augustusweg");
+    expect(renderStreet("13012")).toContain("/wiki/Frankenbergstra%C3%9Fe");
+    expect(getStreetTriviaLink({ name: "Hellersiedlung Weg A", placeEvidence: null }).url)
+      .toBe("https://www.stadtwikidd.de/wiki/Hellersiedlung_Weg_A");
+  });
+
+  test("distinguishes a checked miss from an unresolved lookup", () => {
+    expect(getStadtwikiTitle("Einsteinstraße (Trachau)")).toBeNull();
+    expect(getStadtwikiTitle("Kraftwerk Mitte")).toBeNull();
+    expect(getStadtwikiTitle("Grenzweg (SW)")).toBe("Grenzweg (Weißig)");
+    expect(getStadtwikiTitle("Nicht geprüfte Teststraße")).toBeUndefined();
+  });
   test.each(["11294", "09319"])(
     "uses a recorded street article regardless of confidence for %s",
     (id) => {
@@ -198,7 +332,7 @@ describe("street trivia links", () => {
     );
   });
 
-  test.each(["14170", "14323", "14069", "13012", "13019", "00118"])(
+  test.each(["03107", "03117", "03119"])(
     "offers a search without claiming an article exists for %s",
     (id) => {
       const properties = street(id);
@@ -222,9 +356,9 @@ describe("street trivia links", () => {
     expect(parsedUrl.hash).toBe("");
   });
 
-  test("does not treat a general naming overview as a street article", () => {
+  test("prefers a street article from the list to a general naming overview", () => {
     expect(new URL(getStreetTriviaLink(street("09264")).url).pathname).toBe(
-      "/wiki/Spezial:Suche",
+      "/wiki/Reichenhaller_Stra%C3%9Fe",
     );
   });
 
@@ -238,84 +372,41 @@ describe("street trivia links", () => {
   });
 });
 
-describe("place evidence in street details", () => {
-  test("shows Döhlener Straße's recorded naming evidence instead of inferred confidence", () => {
-    const properties = street("13014");
-    expect(properties).toMatchObject({ placeName: "Döhlen", placeGroup: "Sachsen" });
-    expect(properties.placeEvidence?.sources).toContainEqual(expect.objectContaining({
-      url: "https://de.wikisource.org/wiki/Seite:Heft17-18VereinGeschichteDresden1905.pdf/46",
-      note: expect.stringContaining("Richtung nach dem Dorf Döhlen"),
-    }));
-    const html = renderStreet("13014");
-    expect(html).not.toContain("Zuordnung:");
-    expect(html).not.toContain("Durch Quelle belegt");
-    expect(html).toContain("Belege zur Zuordnung");
-    expect(html).toContain(">Wikisource</a>");
-    expect(html).not.toContain("Aus Straßenname abgeleitet");
-    expect(html).not.toContain("mittlere Sicherheit");
-    expect(html).not.toContain("hohe Sicherheit");
-  });
-
-  test.each(entries.filter(([, evidence]) => evidence.assessment === "documented"))(
-    "never shows inferred confidence alongside documented evidence for %s",
-    (id) => {
-      const html = renderStreet(id);
-      expect(html).not.toContain("Zuordnung:");
-      expect(html).not.toContain("Durch Quelle belegt");
-      expect(html).toContain("Belege zur Zuordnung");
-      expect(html).not.toContain("Aus Straßenname abgeleitet");
-      expect(html).not.toContain("mittlere Sicherheit");
-      expect(html).not.toContain("hohe Sicherheit");
-    },
-  );
-
-  test("renders the verified namesake, source link and its explanation", () => {
-    const html = renderStreet("11294");
-    expect(html).not.toContain("Zuordnung:");
-    expect(html).not.toContain("Durch Quelle belegt");
-    expect(html).not.toContain("hohe Sicherheit");
-    expect(html).toContain("<h3>Belege zur Zuordnung</h3>");
-    expect(html).not.toContain("<details");
-    expect(html).not.toContain("<summary");
-    expect(html).toContain("https://www.stadtwikidd.de/wiki/Brixener_Stra%C3%9Fe");
-    expect(html).toContain(">Stadtwiki</a>");
-    expect(html).toContain('title="Stadtwiki Dresden: Brixener Straße"');
-    expect(html).toContain("März 1998");
-    expect(html).toContain('target="_blank"');
-    expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).not.toContain("Durch offizielle Quelle belegt");
-  });
-
-  test("shows uncertainty alongside the link for an inferred namesake", () => {
-    const html = renderStreet("09319");
-    expect(html).not.toContain("Aus Straßenname abgeleitet");
-    expect(html).not.toContain("Zuordnung:");
-    expect(html).not.toContain("mittlere Sicherheit");
-    expect(html).toContain("<h3>Quellen und Unsicherheit</h3>");
-    expect(html).not.toContain("<details");
-    expect(html).toContain("https://www.stadtwikidd.de/wiki/Bregenzer_Weg");
-    expect(html).toContain("unbekannt");
-    expect(html).not.toContain("hohe Sicherheit");
-  });
-
-  test("renders every supporting source rather than only the first", () => {
-    const html = renderStreet("06412");
-    for (const { url, title } of PLACE_EVIDENCE_BY_STREET_ID["06412"].sources) {
-      expect(html).toContain(url);
-      expect(html).toContain(title);
-      expect(html).toContain(`>${getSourceLabel(url)}</a>`);
+describe("place links in street details", () => {
+  test.each([
+    ["11294", "Brixen", "Brixener_Stra%C3%9Fe", "Brixen"],
+    ["09319", "Bregenz", "Bregenzer_Weg", "Bregenz"],
+    ["13014", "Döhlen", "D%C3%B6hlener_Stra%C3%9Fe", "D%C3%B6hlen_(Freital)"],
+    ["13016", "Vorwerk Reisewitz", "Reisewitzer_Stra%C3%9Fe", "Dresden"],
+  ])("shows only the street and place links for %s", (id, place, stadtwikiTitle, wikipediaTitle) => {
+    const html = renderStreet(id);
+    expect(html).toContain(`Namensort: ${place} ·`);
+    expect(html.match(/<a /g)).toHaveLength(2);
+    expect(html).toContain('rel="noopener noreferrer">Stadtwiki</a>');
+    if (stadtwikiTitle) {
+      expect(html).toContain(`href="https://www.stadtwikidd.de/wiki/${stadtwikiTitle}"`);
     }
+    expect(html).toContain(`href="https://de.wikipedia.org/wiki/${wikipediaTitle}"`);
+    expect(html).toContain('rel="noopener noreferrer">Wikipedia</a>');
+    expect(html).not.toContain("Belege zur Zuordnung");
+    expect(html).not.toContain("Quellen und Unsicherheit");
+    expect(html).not.toContain("Wikisource");
+    expect(html).not.toContain("März 1998");
   });
 
-  test("does not render an empty source section without evidence", () => {
-    const html = renderStreet("14170");
-    expect(html).not.toContain("mittlere Sicherheit");
-    expect(html).not.toContain("info-panel-evidence");
-    expect(html).not.toContain("<details");
+  test("does not require reviewed evidence to link a place", () => {
+    expect(street("03007").placeEvidence).toBeNull();
+    expect(renderStreet("03007")).toContain('href="https://de.wikipedia.org/wiki/Weimar"');
   });
 
-  test.each(["11294", "09319", "14170"])(
-    "omits the no-person message for place-classified street %s",
+  test("does not link Wikipedia for a street without a namesake place", () => {
+    const html = renderStreet("13012");
+    expect(html).toContain(">Stadtwiki</a>");
+    expect(html).not.toContain(">Wikipedia</a>");
+  });
+
+  test.each(["11294", "09319", "14170", "13012"])(
+    "omits the no-person disclaimer for street %s",
     (id) => {
       expect(renderStreet(id)).not.toContain(
         "Diese Straße ist nicht nach einer Person benannt.",
@@ -323,11 +414,6 @@ describe("place evidence in street details", () => {
     },
   );
 
-  test("keeps the no-person message for non-place streets without a person", () => {
-    expect(renderStreet("13012")).toContain(
-      "Diese Straße ist nicht nach einer Person benannt.",
-    );
-  });
 
   test("omits the confidence statement for Weimarische Straße", () => {
     const html = renderStreet("03007");

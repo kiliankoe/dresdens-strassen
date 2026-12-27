@@ -3,6 +3,7 @@
 import {
   CATEGORY_LABELS,
   ERA_LABELS,
+  isThemeView,
   type FilterState,
   type PersonGender,
   type ViewMode,
@@ -14,18 +15,23 @@ export interface UrlSelection {
 }
 
 const VIEW_MODES: Record<ViewMode, true> = {
+  all: true,
   gender: true,
   era: true,
   germany: true,
   foreign: true,
   nature: true,
+  landmarks: true,
+  history: true,
   villages: true,
+  routes: true,
   unclassified: true,
 };
 
 const GENDERS: Record<PersonGender, true> = { female: true, male: true };
 const MANAGED_KEYS = [
-  "view", "street", "gender", "category", "era", "place", "nature", "all",
+  "view", "street", "gender", "category", "era", "place", "nature", "theme", "route", "wiki",
+    "all",
 ];
 const CHANGE_EVENT = "dresdens-strassen:url-selection-change";
 
@@ -67,6 +73,9 @@ export function readUrlSelection(search: string): UrlSelection {
       eraFilter: enumValue(ERA_LABELS, params.get("era")) ?? "all",
       placeFilters: textList(params.getAll("place")),
       natureFilters: textList(params.getAll("nature")),
+      themeFilters: textList(params.getAll("theme")),
+      routeFilters: textList(params.getAll("route")),
+      stadtwikiFilters: textList(params.getAll("wiki")),
     },
     streetId: streetIdValue(params.get("street")),
   };
@@ -83,8 +92,23 @@ export function getActiveFilters(filters: FilterState): FilterState {
     categoryFilters: isPersonView ? filters.categoryFilters : [],
     placeFilters: isPlaceView ? filters.placeFilters : [],
     natureFilters: viewMode === "nature" ? filters.natureFilters : [],
+    themeFilters: isThemeView(viewMode) ? filters.themeFilters : [],
+    routeFilters: viewMode === "routes" ? filters.routeFilters : [],
+    stadtwikiFilters: viewMode === "unclassified" ? filters.stadtwikiFilters : [],
     showAllStreets: isPersonView || isPlaceView ? filters.showAllStreets : false,
   };
+}
+
+export function toggleViewMode(filters: FilterState, mode: Exclude<ViewMode, "all">): FilterState {
+  return getActiveFilters({
+    ...filters,
+    viewMode: filters.viewMode === mode ? "all" : mode,
+    placeFilters: [],
+    natureFilters: [],
+    themeFilters: [],
+    routeFilters: [],
+    stadtwikiFilters: [],
+  });
 }
 
 export function getUrlForSelection(
@@ -112,6 +136,15 @@ export function getUrlForSelection(
   }
   for (const nature of textList(filters.natureFilters)) {
     params.append("nature", nature);
+  }
+  for (const theme of textList(filters.themeFilters)) {
+    params.append("theme", theme);
+  }
+  for (const route of textList(filters.routeFilters)) {
+    params.append("route", route);
+  }
+  for (const group of textList(filters.stadtwikiFilters)) {
+    params.append("wiki", group);
   }
   if (filters.showAllStreets) params.append("all", "1");
   return url.href;

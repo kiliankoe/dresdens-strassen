@@ -15,15 +15,24 @@ import { Legend } from "./components/Legend";
 import { Map } from "./components/Map";
 import {
   filterFeatures,
+  getStreetTaxonomy,
   isUnclassifiedStreet,
+  listStreets,
   parseGeoJSON,
   type WFSGeoJSON,
 } from "./lib/data";
+import {
+  getResolvedTheme,
+  getThemePreference,
+  setThemePreference,
+  subscribeToTheme,
+} from "./lib/theme";
 import type {
   FilterState,
   HistoricalEra,
   StreetCategory,
   StreetProperties,
+  ThemeViewMode,
 } from "./lib/types";
 import {
   getActiveFilters,
@@ -39,6 +48,8 @@ type StreetData = FeatureCollection<
 >;
 
 function App() {
+  const themePreference = useSyncExternalStore(subscribeToTheme, getThemePreference);
+  const theme = useSyncExternalStore(subscribeToTheme, getResolvedTheme);
   const [allData, setAllData] = useState<StreetData | null>(null);
   const [loadError, setLoadError] = useState(false);
 
@@ -101,7 +112,7 @@ function App() {
 
   const filteredData = useMemo(() => {
     if (!allData) return null;
-    return filterFeatures(
+    const filtered = filterFeatures(
       allData,
       filters.showAllStreets,
       filters.viewMode,
@@ -110,7 +121,21 @@ function App() {
       filters.eraFilter,
       filters.placeFilters,
       filters.natureFilters,
+      filters.themeFilters,
+      filters.routeFilters,
+      filters.stadtwikiFilters,
     );
+    if (filters.viewMode === "all") return filtered;
+    return {
+      ...filtered,
+      features: filtered.features.map((feature) => {
+        const { color } = getStreetTaxonomy(feature.properties, filters.viewMode);
+        return color === feature.properties.taxonomyColor ? feature : {
+          ...feature,
+          properties: { ...feature.properties, taxonomyColor: color },
+        };
+      }),
+    };
   }, [allData, filters]);
 
   const stats = useMemo(() => {
@@ -233,10 +258,6 @@ function App() {
     return counts;
   }, [allData]);
 
-  const placeGroups = useMemo(
-    () => [...new Set([...Object.keys(germanyCounts), ...Object.keys(foreignCounts)])],
-    [foreignCounts, germanyCounts],
-  );
 
   const natureCounts = useMemo(() => {
     if (!allData) return {} as Record<string, number>;
@@ -250,22 +271,39 @@ function App() {
     return counts;
   }, [allData]);
 
-  const natureGroups = useMemo(() => Object.keys(natureCounts), [natureCounts]);
 
-  const { unclassifiedStreets, villageStreets } = useMemo(() => {
-    const streets = (allData?.features ?? [])
-      .map((feature) => feature.properties)
-      .sort(
-        (firstStreet, secondStreet) =>
-          firstStreet.name.localeCompare(secondStreet.name, "de") ||
-          firstStreet.strIdent.localeCompare(secondStreet.strIdent),
-      );
-
-    return {
-      unclassifiedStreets: streets.filter(isUnclassifiedStreet),
-      villageStreets: streets.filter((street) => street.villageName),
+  const themeCounts = useMemo(() => {
+    const counts: Record<ThemeViewMode, Record<string, number>> = {
+      landmarks: {},
+      history: {},
     };
+    for (const feature of allData?.features ?? []) {
+      const { themeView, themeGroup } = feature.properties;
+      if (!themeView || !themeGroup) continue;
+      counts[themeView][themeGroup] = (counts[themeView][themeGroup] ?? 0) + 1;
+    }
+    return counts;
   }, [allData]);
+
+
+  const { routeCounts, stadtwikiCounts } = useMemo(() => {
+    const routeCounts: Record<string, number> = {};
+    const stadtwikiCounts = { found: 0, missing: 0, unknown: 0 };
+    const seen = new Set<string>();
+    for (const { properties } of allData?.features ?? []) {
+      const { routeCode, strIdent, stadtwikiGroup } = properties;
+      if (seen.has(strIdent)) continue;
+      seen.add(strIdent);
+      if (routeCode) routeCounts[routeCode] = (routeCounts[routeCode] ?? 0) + 1;
+      else if (isUnclassifiedStreet(properties)) stadtwikiCounts[stadtwikiGroup]++;
+    }
+    return { routeCounts, stadtwikiCounts };
+  }, [allData]);
+
+  const listedStreets = useMemo(
+    () => listStreets(filteredData?.features ?? []),
+    [filteredData],
+  );
 
 
   const handleStreetClick = (properties: StreetProperties | null) => {
@@ -300,14 +338,16 @@ function App() {
   return (
     <div className="app">
       <Map
+        theme={theme}
         data={filteredData}
         onStreetClick={handleStreetClick}
         selectedStreetId={selectedStreet?.strIdent ?? null}
         viewMode={filters.viewMode}
-        placeGroups={placeGroups}
-        natureGroups={natureGroups}
+
       />
       <Legend
+        themePreference={themePreference}
+        onThemeChange={setThemePreference}
         filters={filters}
         onFilterChange={setFilters}
         stats={stats}
@@ -316,13 +356,15 @@ function App() {
         germanyCounts={germanyCounts}
         foreignCounts={foreignCounts}
         natureCounts={natureCounts}
-        unclassifiedStreets={unclassifiedStreets}
-        villageStreets={villageStreets}
+        themeCounts={themeCounts}
+        routeCounts={routeCounts}
+        stadtwikiCounts={stadtwikiCounts}
+        listedStreets={listedStreets}
         selectedStreetId={selectedStreet?.strIdent ?? null}
         onStreetSelect={handleStreetClick}
         onAboutClick={() => setIsAboutOpen(true)}
       />
-      <InfoPanel street={selectedStreet} onClose={handleCloseInfo} />
+      <InfoPanel street={selectedStreet} onClose={handleCloseInfo} viewMode={filters.viewMode} />
       <AboutModal
         isOpen={isAboutOpen}
         onClose={() => setIsAboutOpen(false)}

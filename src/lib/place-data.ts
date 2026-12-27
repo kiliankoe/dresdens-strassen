@@ -1288,6 +1288,31 @@ const PLACE_REFERENCES: Record<string, PlaceReference> = {
   "11294": foreignTown("Brixen", "Italien"),
   "11295": foreignTown("Kitzbühel", "Österreich"),
   "13048": foreignTown("Hultschin (Hlučín)", "Tschechien"),
+
+  // Regions and landscapes, grouped by their current Bundesland or country.
+  // Multi-country regions (Lausitz, Schlesien, Sudeten) are left out.
+  "05022": { place: "Helgoland", group: "Schleswig-Holstein", kind: "bundesland" },
+  "05160": {
+    place: "Kap Arkona (Rügen)",
+    group: "Mecklenburg-Vorpommern",
+    kind: "bundesland",
+  },
+  "10269": { place: "Spreewald", group: "Brandenburg", kind: "bundesland" },
+  "12027": { place: "Bayern", group: "Bayern", kind: "bundesland" },
+  "00077": foreignTown("Lothringen", "Frankreich"),
+  "06023": foreignTown("Böhmen", "Tschechien"),
+  "08038": foreignTown("Elsass", "Frankreich"),
+  "08060": foreignTown("Lothringen", "Frankreich"),
+  "09123": foreignTown("Österreich", "Österreich"),
+  "09130": foreignTown("Kärnten", "Österreich"),
+  "09131": foreignTown("Burgenland", "Österreich"),
+  "09132": foreignTown("Steiermark", "Österreich"),
+  "09137": foreignTown("Krain", "Slowenien"),
+  "09150": foreignTown("Gasteinertal", "Österreich"),
+  "09320": foreignTown("Tirol", "Österreich"),
+  "10161": foreignTown("Südtirol", "Italien"),
+  "10174": foreignTown("Siebenbürgen", "Rumänien"),
+
 };
 
 export const PLACE_BY_STREET_ID = Object.fromEntries(

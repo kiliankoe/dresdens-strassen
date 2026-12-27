@@ -1,6 +1,15 @@
-import { getSourceLabel, getStreetTriviaLink } from "../lib/street-links";
-import type { StreetProperties } from "../lib/types";
-import { CATEGORY_LABELS, COLORS, ERA_COLORS, ERA_LABELS } from "../lib/types";
+import { Fragment } from "react";
+import { getPlaceWikipediaLink, getStreetTriviaLink } from "../lib/street-links";
+import { listStreetTaxonomies } from "../lib/data";
+import { THEME_BY_STREET_ID } from "../lib/theme-data";
+import type { StreetProperties, ViewMode } from "../lib/types";
+import {
+  CATEGORY_LABELS,
+  COLORS,
+  ERA_COLORS,
+  ERA_LABELS,
+  THEME_VIEW_LABELS,
+} from "../lib/types";
 import {
   getVillageBoundaryAreas,
   getVillageBoundaryMapUrl,
@@ -12,12 +21,18 @@ import {
 interface InfoPanelProps {
   street: StreetProperties | null;
   onClose: () => void;
+  viewMode?: ViewMode;
 }
 
-export function InfoPanel({ street, onClose }: InfoPanelProps) {
+export function InfoPanel({ street, onClose, viewMode = "all" }: InfoPanelProps) {
   if (!street) return null;
 
-  const triviaLink = getStreetTriviaLink(street);
+  const taxonomies = listStreetTaxonomies(street, viewMode);
+  const themeSources = THEME_BY_STREET_ID[street.strIdent]?.sources;
+  const triviaLinks = street.routeCode ? [] : [
+    getStreetTriviaLink(street),
+    getPlaceWikipediaLink(street),
+  ].filter((link) => link !== null);
   const villageBoundaries = street.villageName
     ? getVillageBoundaryAreas(street.villageName)
     : [];
@@ -46,16 +61,32 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
       </button>
 
       <h2 className="info-panel-title">{street.name}</h2>
-      <p className="info-panel-trivia">
-        <a
-          href={triviaLink.url}
-          title={triviaLink.title}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {triviaLink.label}
-        </a>
-      </p>
+      <ul className="info-panel-taxonomies" aria-label="Taxonomien und Kategorien">
+        {taxonomies.map(({ view, taxonomy, category, color }, index) => (
+          <li key={view} className="info-panel-taxonomy">
+            <span className="color-indicator" style={{ backgroundColor: color }} aria-hidden="true" />
+            <span><strong>{taxonomy}</strong> · {category}</span>
+            {index === 0 && taxonomies.length > 1 && <span className="info-panel-taxonomy-map">Kartenfarbe</span>}
+          </li>
+        ))}
+      </ul>
+      {triviaLinks.length > 0 && (
+        <p className="info-panel-trivia">
+          {triviaLinks.map((link, index) => (
+            <Fragment key={link.url}>
+              {index > 0 && " · "}
+              <a
+                href={link.url}
+                title={link.title}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {link.label}
+              </a>
+            </Fragment>
+          ))}
+        </p>
+      )}
 
       {street.person && (
         <div className="info-panel-person">
@@ -63,6 +94,14 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
 
           {street.description && (
             <p className="info-panel-description">{street.description}</p>
+          )}
+
+          {street.personSourceUrl && (
+            <p className="info-panel-trivia">
+              <a href={street.personSourceUrl} target="_blank" rel="noopener noreferrer">
+                Quelle zur Namensherkunft
+              </a>
+            </p>
           )}
 
           {(street.birthYear || street.deathYear) && (
@@ -103,37 +142,11 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
       )}
 
       {street.placeName && street.placeGroup && (
-        <div className="info-panel-place">
-          <p className="info-panel-description">
-            Namensort: {street.placeName} · {street.placeGroup}
-
-          </p>
-          {street.placeEvidence && (
-            <section className="info-panel-evidence">
-              <h3>
-                {street.placeEvidence.assessment === "documented"
-                  ? "Belege zur Zuordnung"
-                  : "Quellen und Unsicherheit"}
-              </h3>
-              <ul>
-                {street.placeEvidence.sources.map((source) => (
-                  <li key={source.url}>
-                    <a
-                      href={source.url}
-                      title={source.title}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {getSourceLabel(source.url)}
-                    </a>
-                    <p>{source.note}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
+        <p className="info-panel-description">
+          Namensort: {street.placeName} · {street.placeGroup}
+        </p>
       )}
+
 
       {street.animal && street.animalGroup && (
         <p className="info-panel-description">
@@ -145,6 +158,27 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
         <p className="info-panel-description">
           Pflanze: {street.plant} · {street.plantGroup}
         </p>
+      )}
+
+      {street.themeView && street.themeSubject && street.themeGroup && (
+        <p className="info-panel-description">
+          {THEME_VIEW_LABELS[street.themeView]}: {street.themeSubject} ·{" "}
+          {street.themeGroup}
+        </p>
+      )}
+
+      {!!themeSources?.length && (
+        <section className="info-panel-evidence">
+          <h3>Quellen zur Namensherkunft</h3>
+          <ul>
+            {themeSources.map(({ url, title, note }) => (
+              <li key={url}>
+                <a href={url} target="_blank" rel="noopener noreferrer">{title}</a>
+                <p>{note}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {street.villageName && (
@@ -195,12 +229,6 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
             </section>
           )}
         </div>
-      )}
-
-      {!street.person && !street.placeName && !street.villageName && (
-        <p className="info-panel-no-person">
-          Diese Straße ist nicht nach einer Person benannt.
-        </p>
       )}
     </div>
   );

@@ -1,4 +1,7 @@
 import { useMemo, useState } from "react";
+import { ROUTE_CODES, ROUTE_COLORS } from "../lib/data";
+import { STADTWIKI_GROUPS } from "../lib/street-links";
+import type { ThemePreference } from "../lib/theme";
 import {
   PROTECTED_VILLAGE_NAMES,
   VILLAGE_BOUNDARY_ATTRIBUTION,
@@ -12,6 +15,7 @@ import type {
   PersonGender,
   StreetCategory,
   StreetProperties,
+  ThemeViewMode,
   ViewMode,
 } from "../lib/types";
 import {
@@ -21,9 +25,15 @@ import {
   ERA_LABELS,
   ERA_ORDER,
   getPlaceGroupColor,
+  isThemeView,
+  THEME_VIEW_LABELS,
 } from "../lib/types";
+import { getThemeGroupColor } from "../lib/theme-data";
+import { toggleViewMode } from "../lib/url-selection";
 
 interface LegendProps {
+  themePreference: ThemePreference;
+  onThemeChange: (preference: ThemePreference) => void;
   filters: FilterState;
   onFilterChange: (filters: FilterState) => void;
   stats: {
@@ -37,8 +47,10 @@ interface LegendProps {
   germanyCounts: Record<string, number>;
   foreignCounts: Record<string, number>;
   natureCounts: Record<string, number>;
-  unclassifiedStreets: StreetProperties[];
-  villageStreets: StreetProperties[];
+  themeCounts: Record<ThemeViewMode, Record<string, number>>;
+  routeCounts: Record<string, number>;
+  stadtwikiCounts: Record<string, number>;
+  listedStreets: StreetProperties[];
   selectedStreetId: string | null;
   onStreetSelect: (street: StreetProperties) => void;
   onAboutClick: () => void;
@@ -50,6 +62,8 @@ const getInitialExpandedState = () => {
 };
 
 export function Legend({
+  themePreference,
+  onThemeChange,
   filters,
   onFilterChange,
   stats,
@@ -58,15 +72,37 @@ export function Legend({
   germanyCounts,
   foreignCounts,
   natureCounts,
-  unclassifiedStreets,
-  villageStreets,
+  themeCounts,
+  routeCounts,
+  stadtwikiCounts,
+  listedStreets,
   selectedStreetId,
   onStreetSelect,
   onAboutClick,
 }: LegendProps) {
   const [isExpanded, setIsExpanded] = useState(getInitialExpandedState);
+  const isAllView = filters.viewMode === "all";
   const isVillageView = filters.viewMode === "villages";
-  const listedStreets = isVillageView ? villageStreets : unclassifiedStreets;
+  const activeThemeView = isThemeView(filters.viewMode) ? filters.viewMode : null;
+  const isRouteView = filters.viewMode === "routes";
+  const isUnclassifiedView = filters.viewMode === "unclassified";
+  const hasStreetSummary = isVillageView || isRouteView || isUnclassifiedView;
+  const groupFilters = isRouteView ? filters.routeFilters : filters.stadtwikiFilters;
+  const showStreetList = (!isRouteView && !isUnclassifiedView) || groupFilters.length > 0;
+  const streetGroups = useMemo(() => {
+    if (!isUnclassifiedView && !isRouteView) return [["", listedStreets]] as const;
+    const groups = new Map<string, StreetProperties[]>(isRouteView
+      ? ROUTE_CODES.map((code) => [code, []])
+      : Object.values(STADTWIKI_GROUPS).map(({ label }) => [label, []]));
+    for (const street of listedStreets) {
+      if (isRouteView) {
+        if (street.routeCode) groups.get(street.routeCode)?.push(street);
+      } else {
+        groups.get(STADTWIKI_GROUPS[street.stadtwikiGroup].label)?.push(street);
+      }
+    }
+    return [...groups].filter(([, streets]) => streets.length > 0);
+  }, [isRouteView, isUnclassifiedView, listedStreets]);
 
   const sortedCategories = useMemo(() => {
     return Object.entries(CATEGORY_LABELS)
@@ -127,6 +163,30 @@ export function Legend({
     [natureCounts],
   );
 
+  const sortedThemeGroups = useMemo(
+    () =>
+      Object.entries(activeThemeView ? themeCounts[activeThemeView] : {})
+        .filter(([, count]) => count > 0)
+        .sort(
+          ([firstGroup, firstCount], [secondGroup, secondCount]) =>
+            secondCount - firstCount ||
+            firstGroup.localeCompare(secondGroup, "de"),
+        ),
+    [activeThemeView, themeCounts],
+  );
+  const allThemeCount = sortedThemeGroups.reduce(
+    (total, [, count]) => total + count,
+    0,
+  );
+
+  const groupCounts = isRouteView ? routeCounts : stadtwikiCounts;
+  const allGroupCount = Object.values(groupCounts).reduce((total, count) => total + count, 0);
+  const groupOptions = isRouteView
+    ? Object.entries(ROUTE_COLORS).map(([key, color]) => ({ key, label: key, color }))
+    : Object.entries(STADTWIKI_GROUPS)
+      .filter(([key]) => key !== "unknown" || stadtwikiCounts[key] > 0 || groupFilters.includes(key))
+      .map(([key, group]) => ({ key, ...group }));
+
   const allCategoryCount = Object.values(categoryCounts).reduce(
     (total, count) => total + count,
     0,
@@ -148,28 +208,8 @@ export function Legend({
     0,
   );
 
-  const handleViewModeChange = (mode: ViewMode) => {
-    onFilterChange({
-      ...filters,
-      viewMode: mode,
-      genderFilter: mode === "gender" ? filters.genderFilter : "all",
-      categoryFilters:
-        mode === "gender" || mode === "era" ? filters.categoryFilters : [],
-      eraFilter: mode === "era" ? filters.eraFilter : "all",
-      placeFilters:
-        (mode === "germany" || mode === "foreign") &&
-        mode === filters.viewMode
-          ? filters.placeFilters
-          : [],
-      natureFilters:
-        mode === "nature" && mode === filters.viewMode
-          ? filters.natureFilters
-          : [],
-      showAllStreets:
-        mode === "unclassified" || mode === "nature" || mode === "villages"
-          ? false
-          : filters.showAllStreets,
-    });
+  const handleViewModeChange = (mode: Exclude<ViewMode, "all">) => {
+    onFilterChange(toggleViewMode(filters, mode));
   };
 
   const handleGenderChange = (gender: PersonGender | "all") => {
@@ -220,6 +260,28 @@ export function Legend({
     onFilterChange({ ...filters, natureFilters: [] });
   };
 
+  const handleThemeChange = (themeGroup: string) => {
+    const themeFilters = filters.themeFilters.includes(themeGroup)
+      ? filters.themeFilters.filter((selected) => selected !== themeGroup)
+      : [...filters.themeFilters, themeGroup];
+
+    onFilterChange({ ...filters, themeFilters });
+  };
+
+  const handleAllThemeChange = () => {
+    onFilterChange({ ...filters, themeFilters: [] });
+  };
+
+  const setGroupFilters = (selected: string[]) => {
+    onFilterChange({ ...filters, [isRouteView ? "routeFilters" : "stadtwikiFilters"]: selected });
+  };
+
+  const handleGroupChange = (key: string) => {
+    setGroupFilters(groupFilters.includes(key)
+      ? groupFilters.filter((selected) => selected !== key)
+      : [...groupFilters, key]);
+  };
+
   const handleShowAllChange = (show: boolean) => {
     onFilterChange({ ...filters, showAllStreets: show });
   };
@@ -242,6 +304,7 @@ export function Legend({
               <button
                 type="button"
                 className={`toggle-button ${filters.viewMode === "gender" ? "active" : ""}`}
+                aria-pressed={filters.viewMode === "gender"}
                 onClick={() => handleViewModeChange("gender")}
               >
                 Personen
@@ -249,6 +312,7 @@ export function Legend({
               <button
                 type="button"
                 className={`toggle-button ${filters.viewMode === "era" ? "active" : ""}`}
+                aria-pressed={filters.viewMode === "era"}
                 onClick={() => handleViewModeChange("era")}
               >
                 Epoche
@@ -256,6 +320,7 @@ export function Legend({
               <button
                 type="button"
                 className={`toggle-button ${filters.viewMode === "germany" ? "active" : ""}`}
+                aria-pressed={filters.viewMode === "germany"}
                 onClick={() => handleViewModeChange("germany")}
               >
                 Deutschland
@@ -263,45 +328,55 @@ export function Legend({
               <button
                 type="button"
                 className={`toggle-button ${filters.viewMode === "foreign" ? "active" : ""}`}
+                aria-pressed={filters.viewMode === "foreign"}
                 onClick={() => handleViewModeChange("foreign")}
               >
                 Europa
               </button>
-            </div>
-            <details className="legend-more" open={isVillageView || undefined}>
-              <summary
-                className={`toggle-button ${filters.viewMode === "nature" || isVillageView || filters.viewMode === "unclassified" ? "active" : ""}`}
-                aria-disabled={isVillageView || undefined}
-                onClick={(event) => {
-                  if (isVillageView) event.preventDefault();
-                }}
+              <button
+                type="button"
+                className={`toggle-button ${filters.viewMode === "nature" ? "active" : ""}`}
+                aria-pressed={filters.viewMode === "nature"}
+                onClick={() => handleViewModeChange("nature")}
               >
-                Mehr
-              </summary>
-              <div className="legend-toggle-group">
+                Tiere & Pflanzen
+              </button>
+              {(Object.keys(THEME_VIEW_LABELS) as ThemeViewMode[]).map((mode) => (
                 <button
+                  key={mode}
                   type="button"
-                  className={`toggle-button ${filters.viewMode === "nature" ? "active" : ""}`}
-                  onClick={() => handleViewModeChange("nature")}
+                  className={`toggle-button ${filters.viewMode === mode ? "active" : ""}`}
+                  aria-pressed={filters.viewMode === mode}
+                  onClick={() => handleViewModeChange(mode)}
                 >
-                  Tiere & Pflanzen
+                  {THEME_VIEW_LABELS[mode]}
                 </button>
-                <button
-                  type="button"
-                  className={`toggle-button ${isVillageView ? "active" : ""}`}
-                  onClick={() => handleViewModeChange("villages")}
-                >
-                  Alte Dorfkerne
-                </button>
-                <button
-                  type="button"
-                  className={`toggle-button ${filters.viewMode === "unclassified" ? "active" : ""}`}
-                  onClick={() => handleViewModeChange("unclassified")}
-                >
-                  Unklassifiziert
-                </button>
-              </div>
-            </details>
+              ))}
+              <button
+                type="button"
+                className={`toggle-button ${isVillageView ? "active" : ""}`}
+                aria-pressed={isVillageView}
+                onClick={() => handleViewModeChange("villages")}
+              >
+                Alte Dorfkerne
+              </button>
+              <button
+                type="button"
+                className={`toggle-button ${isRouteView ? "active" : ""}`}
+                aria-pressed={isRouteView}
+                onClick={() => handleViewModeChange("routes")}
+              >
+                Verkehrswege
+              </button>
+              <button
+                type="button"
+                className={`toggle-button ${isUnclassifiedView ? "active" : ""}`}
+                aria-pressed={isUnclassifiedView}
+                onClick={() => handleViewModeChange("unclassified")}
+              >
+                Unklassifiziert
+              </button>
+            </div>
           </div>
 
           {filters.viewMode === "gender" ? (
@@ -481,9 +556,66 @@ export function Legend({
                 ))}
               </div>
             </section>
-          ) : (
+          ) : activeThemeView ? (
             <section className="legend-section">
-              <h3>{isVillageView ? "Alte Dorfkerne" : "Unklassifiziert"}</h3>
+              <h3>{THEME_VIEW_LABELS[activeThemeView]}</h3>
+              <div className="legend-options">
+                <label className="legend-option">
+                  <input
+                    type="checkbox"
+                    checked={filters.themeFilters.length === 0}
+                    onChange={handleAllThemeChange}
+                  />
+                  <span>
+                    Alle <span className="count">({allThemeCount})</span>
+                  </span>
+                </label>
+                {sortedThemeGroups.map(([group, count]) => (
+                  <label key={group} className="legend-option">
+                    <input
+                      type="checkbox"
+                      checked={filters.themeFilters.includes(group)}
+                      onChange={() => handleThemeChange(group)}
+                    />
+                    <span
+                      className="color-indicator"
+                      style={{ backgroundColor: getThemeGroupColor(group) }}
+                    />
+                    <span>
+                      {group} <span className="count">({count})</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </section>
+          ) : isRouteView || isUnclassifiedView ? (
+            <section className="legend-section">
+              <h3>{isRouteView ? "Verkehrswege" : "Unklassifiziert"}</h3>
+              <div className="legend-options">
+                <label className="legend-option">
+                  <input
+                    type="checkbox"
+                    checked={groupFilters.length === 0}
+                    onChange={() => setGroupFilters([])}
+                  />
+                  <span>Alle <span className="count">({allGroupCount})</span></span>
+                </label>
+                {groupOptions.map(({ key, label, color }) => (
+                  <label key={key} className="legend-option">
+                    <input
+                      type="checkbox"
+                      checked={groupFilters.includes(key)}
+                      onChange={() => handleGroupChange(key)}
+                    />
+                    <span className="color-indicator" style={{ backgroundColor: color }} aria-hidden="true" />
+                    <span>{label} <span className="count">({groupCounts[key] ?? 0})</span></span>
+                  </label>
+                ))}
+              </div>
+            </section>
+          ) : isVillageView && (
+            <section className="legend-section">
+              <h3>Alte Dorfkerne</h3>
               <p className="legend-description">
                 {isVillageView && (
                   <span
@@ -494,9 +626,7 @@ export function Legend({
                   />
                 )}
                 {listedStreets.length}{" "}
-                {isVillageView
-                  ? "Straßen an alten Dorfkernen"
-                  : "Straßen ohne Zuordnung"}
+                Straßen an alten Dorfkernen
               </p>
               {isVillageView && (
                 <div className="legend-boundary-note">
@@ -510,7 +640,7 @@ export function Legend({
                   </p>
                   <p className="legend-description">
                     Schutzgebietsgrenzen für {PROTECTED_VILLAGE_NAMES.size} der{" "}
-                    {villageStreets.length} Dorfkerne, keine historischen Ortsgrenzen.
+                    {listedStreets.length} Dorfkerne, keine historischen Ortsgrenzen.
                     Nicht zugeordnete Dorfkerne bleiben ohne Umriss.
                     Bei Straßenauswahl wird der zugehörige Umriss rot hervorgehoben.
                   </p>
@@ -536,36 +666,11 @@ export function Legend({
                   </p>
                 </div>
               )}
-              <div
-                className="unclassified-street-list"
-                aria-label={
-                  isVillageView
-                    ? "Straßen an alten Dorfkernen"
-                    : "Unklassifizierte Straßen"
-                }
-              >
-                {listedStreets.map((street) => (
-                  <button
-                    key={street.strIdent}
-                    type="button"
-                    className={`unclassified-street${
-                      selectedStreetId === street.strIdent ? " active" : ""
-                    }`}
-                    aria-pressed={selectedStreetId === street.strIdent}
-                    onClick={() => onStreetSelect(street)}
-                  >
-                    {street.name}
-                  </button>
-                ))}
-              </div>
+
             </section>
           )}
 
-          {filters.viewMode !== "germany" &&
-            filters.viewMode !== "foreign" &&
-            filters.viewMode !== "nature" &&
-            filters.viewMode !== "villages" &&
-            filters.viewMode !== "unclassified" && (
+          {(filters.viewMode === "gender" || filters.viewMode === "era") && (
             <section className="legend-section">
               <h3>Kategorie</h3>
             <div className="legend-options">
@@ -599,10 +704,8 @@ export function Legend({
             </section>
           )}
 
-          <section className="legend-section">
-            {filters.viewMode !== "unclassified" &&
-              filters.viewMode !== "villages" &&
-              filters.viewMode !== "nature" && (
+          {!isAllView && !hasStreetSummary && filters.viewMode !== "nature" && !activeThemeView && (
+            <section className="legend-section">
               <label className="legend-option">
                 <input
                   type="checkbox"
@@ -611,7 +714,61 @@ export function Legend({
                 />
                 <span>Alle Straßen anzeigen</span>
               </label>
-            )}
+            </section>
+          )}
+
+          {showStreetList && <section className="legend-section" aria-labelledby="legend-streets-title">
+            <h3 id="legend-streets-title">
+              {isAllView ? "Alle Straßen" : "Straßen"} {!hasStreetSummary && <span className="count">({listedStreets.length})</span>}
+            </h3>
+            {listedStreets.length === 0 ? (
+              <p className="legend-description">Keine Straßen für diese Auswahl.</p>
+            ) : streetGroups.map(([label, streets]) => (
+              <div key={label} className={label ? "legend-street-group" : undefined}>
+                {label && <h4>{label} <span className="count">({streets.length})</span></h4>}
+                {streets.length > 0 && (
+                  <div className="legend-street-list">
+                    {streets.map((street) => (
+                      <button
+                        key={street.strIdent}
+                        type="button"
+                        className={`legend-street${
+                          selectedStreetId === street.strIdent ? " active" : ""
+                        }`}
+                        aria-pressed={selectedStreetId === street.strIdent}
+                        onClick={() => onStreetSelect(street)}
+                      >
+                        {street.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </section>}
+
+          <section className="legend-section">
+            <fieldset className="theme-picker">
+              <legend>Darstellung</legend>
+              <div className="legend-toggle-group">
+                {([
+                  ["system", "System"],
+                  ["light", "Hell"],
+                  ["dark", "Dunkel"],
+                ] as const).map(([value, label]) => (
+                  <label key={value} className="theme-option">
+                    <input
+                      type="radio"
+                      name="theme"
+                      value={value}
+                      checked={themePreference === value}
+                      onChange={() => onThemeChange(value)}
+                    />
+                    <span className="toggle-button">{label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <button className="about-button" onClick={onAboutClick}>
               Über das Projekt
             </button>

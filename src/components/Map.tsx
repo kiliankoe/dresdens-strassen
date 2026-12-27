@@ -3,7 +3,7 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection, LineString, MultiLineString } from "geojson";
 import type { StreetProperties, ViewMode } from "../lib/types";
-import { COLORS, ERA_COLORS, getPlaceGroupColor } from "../lib/types";
+import { COLORS } from "../lib/types";
 import villageBoundaryDataUrl from "../../data/village-boundaries.json?url";
 import {
   VILLAGE_BOUNDARY_ATTRIBUTION,
@@ -19,106 +19,53 @@ import {
 } from "../lib/village-boundary-layer";
 
 interface MapProps {
+  theme: "light" | "dark";
   data: FeatureCollection<LineString | MultiLineString, StreetProperties>;
   onStreetClick: (properties: StreetProperties | null) => void;
   selectedStreetId: string | null;
   viewMode: ViewMode;
-  placeGroups: string[];
-  natureGroups: string[];
 }
 
-function getLineColorExpression(
-  viewMode: ViewMode,
-  placeGroups: string[],
-  natureGroups: string[],
-): maplibregl.ExpressionSpecification {
-  if (viewMode === "gender") {
-    return [
-      "case",
-      ["==", ["get", "isFemale"], true],
-      COLORS.female,
-      ["==", ["get", "isFemale"], false],
-      COLORS.male,
-      COLORS.neutral,
-    ];
-  }
-
-  if (viewMode === "germany" || viewMode === "foreign") {
-    return [
-      "match",
-      ["get", "placeGroup"],
-      ...placeGroups.flatMap((group) => [group, getPlaceGroupColor(group)]),
-      COLORS.neutral,
-    ] as unknown as maplibregl.ExpressionSpecification;
-  }
-
-  if (viewMode === "nature") {
-    return [
-      "match",
-      ["get", "natureGroup"],
-      ...natureGroups.flatMap((group) => [group, getPlaceGroupColor(group)]),
-      COLORS.neutral,
-    ] as unknown as maplibregl.ExpressionSpecification;
-  }
-
-  if (viewMode === "villages") {
-    return ["literal", getPlaceGroupColor("Alte Dorfkerne")];
-  }
-
-  if (viewMode === "unclassified") {
-    return ["literal", COLORS.neutral];
-  }
-
-  return [
-    "match",
-    ["get", "era"],
-    "medieval",
-    ERA_COLORS.medieval,
-    "century16",
-    ERA_COLORS.century16,
-    "century17",
-    ERA_COLORS.century17,
-    "century18",
-    ERA_COLORS.century18,
-    "preUnification",
-    ERA_COLORS.preUnification,
-    "wilhelmine",
-    ERA_COLORS.wilhelmine,
-    "weimar",
-    ERA_COLORS.weimar,
-    "thirdReich",
-    ERA_COLORS.thirdReich,
-    "gdr",
-    ERA_COLORS.gdr,
-    "postReunification",
-    ERA_COLORS.postReunification,
-    "unknown",
-    ERA_COLORS.unknown,
-    COLORS.neutral,
-  ];
-}
+const STREET_LINE_COLOR: maplibregl.ExpressionSpecification = [
+  "to-color", ["get", "taxonomyColor"], COLORS.neutral,
+];
 
 const DRESDEN_CENTER: [number, number] = [13.7372, 51.0504];
 const INITIAL_ZOOM = 12;
+const BASEMAP_STYLES = {
+  light: "https://tiles.openfreemap.org/styles/positron",
+  dark: "https://tiles.openfreemap.org/styles/dark",
+};
 
 export function Map({
+  theme,
   data,
   onStreetClick,
   selectedStreetId,
   viewMode,
-  placeGroups,
-  natureGroups,
 }: MapProps) {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const displayedData = useRef<MapProps["data"] | null>(null);
+  const requestedTheme = useRef(theme);
 
-  // The load event can arrive after the user has already changed views.
+  // Style loads can arrive after filters or selection have changed.
   const updateMap = useEffectEvent(() => {
     const instance = map.current;
-    if (!instance?.getLayer("streets-line")) return;
+    if (
+      !instance ||
+      ![
+        VILLAGE_BOUNDARY_LAYER_ID,
+        "streets-highlight",
+        "streets-line",
+        "streets-hitarea",
+      ].every((id) => instance.getLayer(id))
+    ) return;
 
-    const source = instance.getSource("streets") as maplibregl.GeoJSONSource;
+    const source = instance.getSource("streets") as
+      | maplibregl.GeoJSONSource
+      | undefined;
+    if (!source) return;
     if (displayedData.current !== data) {
       source.setData(data);
       displayedData.current = data;
@@ -129,11 +76,6 @@ export function Map({
       1,
       0,
     ]);
-    instance.setPaintProperty(
-      "streets-line",
-      "line-color",
-      getLineColorExpression(viewMode, placeGroups, natureGroups),
-    );
     const selectedVillage = data.features.find(
       (feature) => feature.properties.strIdent === selectedStreetId,
     )?.properties.villageName ?? null;
@@ -162,71 +104,86 @@ export function Map({
 
     map.current = new maplibregl.Map({
       container: mapContainer.current,
-      style: "https://tiles.openfreemap.org/styles/positron",
+      style: BASEMAP_STYLES[requestedTheme.current],
       center: DRESDEN_CENTER,
       zoom: INITIAL_ZOOM,
     });
 
     map.current.addControl(new maplibregl.NavigationControl(), "bottom-right");
 
-    map.current.on("load", () => {
-      if (!map.current) return;
+    const instance = map.current;
+    instance.on("style.load", () => {
+      if (map.current !== instance) return;
 
-      map.current.addSource(VILLAGE_BOUNDARY_SOURCE_ID, {
-        type: "geojson",
-        data: villageBoundaryDataUrl,
-        attribution: `<a href="${VILLAGE_BOUNDARY_SOURCE_PAGE}" title="${VILLAGE_BOUNDARY_ATTRIBUTION}">Landeshauptstadt Dresden: Erhaltungssatzungen</a> · <a href="${VILLAGE_BOUNDARY_LICENSE_URL}">dl-de/by-2-0</a> (Auswahl)`,
-      });
-      map.current.addLayer(createVillageBoundaryLayer("gender"));
-      map.current.addSource("streets", {
-        type: "geojson",
-        data: { type: "FeatureCollection", features: [] },
-      });
+      if (!instance.getSource(VILLAGE_BOUNDARY_SOURCE_ID)) {
+        instance.addSource(VILLAGE_BOUNDARY_SOURCE_ID, {
+          type: "geojson",
+          data: villageBoundaryDataUrl,
+          attribution: `<a href="${VILLAGE_BOUNDARY_SOURCE_PAGE}" title="${VILLAGE_BOUNDARY_ATTRIBUTION}">Landeshauptstadt Dresden: Erhaltungssatzungen</a> · <a href="${VILLAGE_BOUNDARY_LICENSE_URL}">dl-de/by-2-0</a> (Auswahl)`,
+        });
+      }
+      if (!instance.getLayer(VILLAGE_BOUNDARY_LAYER_ID)) {
+        instance.addLayer(createVillageBoundaryLayer("gender"));
+      }
+      if (!instance.getSource("streets")) {
+        instance.addSource("streets", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        });
+        displayedData.current = null;
+      }
 
-      map.current.addLayer({
-        id: "streets-highlight",
-        type: "line",
-        source: "streets",
-        layout: {
-          "line-join": "round",
-          "line-cap": "round",
-        },
-        paint: {
-          "line-color": COLORS.highlight,
-          "line-width": 10,
-          "line-opacity": 0,
-        },
-      });
+      if (!instance.getLayer("streets-highlight")) {
+        instance.addLayer({
+          id: "streets-highlight",
+          type: "line",
+          source: "streets",
+          layout: {
+            "line-join": "round",
+            "line-cap": "round",
+          },
+          paint: {
+            "line-color": COLORS.highlight,
+            "line-width": 10,
+            "line-opacity": 0,
+          },
+        });
+      }
 
-      map.current.addLayer({
-        id: "streets-line",
-        type: "line",
-        source: "streets",
-        layout: {
-          "line-join": "round",
-          "line-cap": "round",
-        },
-        paint: {
-          "line-color": COLORS.neutral,
-          "line-width": 4,
-          "line-opacity": 0.85,
-        },
-      });
+      if (!instance.getLayer("streets-line")) {
+        instance.addLayer({
+          id: "streets-line",
+          type: "line",
+          source: "streets",
+          layout: {
+            "line-join": "round",
+            "line-cap": "round",
+            "line-sort-key": ["case", ["==", ["get", "taxonomyColor"], COLORS.neutral], 0, 1],
+          },
+          paint: {
+            "line-color": STREET_LINE_COLOR,
+            "line-width": 4,
+            "line-opacity": 0.85,
+          },
+        });
+      }
 
-      map.current.addLayer({
-        id: "streets-hitarea",
-        type: "line",
-        source: "streets",
-        layout: {
-          "line-join": "round",
-          "line-cap": "round",
-        },
-        paint: {
-          "line-color": "transparent",
-          "line-width": 16,
-          "line-opacity": 0,
-        },
-      });
+      if (!instance.getLayer("streets-hitarea")) {
+        instance.addLayer({
+          id: "streets-hitarea",
+          type: "line",
+          source: "streets",
+          layout: {
+            "line-join": "round",
+            "line-cap": "round",
+          },
+          paint: {
+            "line-color": "transparent",
+            "line-width": 16,
+            "line-opacity": 0,
+          },
+        });
+      }
       updateMap();
     });
 
@@ -239,7 +196,7 @@ export function Map({
     });
 
     map.current.on("click", (e) => {
-      if (!map.current) return;
+      if (!map.current?.getLayer("streets-hitarea")) return;
       const features = map.current.queryRenderedFeatures(e.point, {
         layers: ["streets-hitarea"],
       });
@@ -260,7 +217,6 @@ export function Map({
       }
     });
 
-    const instance = map.current;
     return () => {
       instance.remove();
       map.current = null;
@@ -269,8 +225,17 @@ export function Map({
   }, []);
 
   useEffect(() => {
+    if (!map.current || requestedTheme.current === theme) return;
+    requestedTheme.current = theme;
+    map.current.getCanvas().style.cursor = "";
+    // Replace synchronously so updates cannot target layers from the old style.
+    // MapLibre retains the camera and cancels any previous style request.
+    map.current.setStyle(BASEMAP_STYLES[theme], { diff: false });
+  }, [theme]);
+
+  useEffect(() => {
     updateMap();
-  }, [data, selectedStreetId, viewMode, placeGroups, natureGroups]);
+  }, [data, selectedStreetId, viewMode]);
 
   return <div ref={mapContainer} className="map-container" />;
 }
