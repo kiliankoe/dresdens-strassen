@@ -18,23 +18,52 @@ export function getStadtwikiGroup(name: string): StadtwikiGroup {
   return title === undefined ? "unknown" : title === null ? "missing" : "found";
 }
 
-const SOURCE_LABELS: Record<string, string> = {
-  "stadtwikidd.de": "Stadtwiki",
-  "de.wikipedia.org": "Wikipedia",
-  "de.wikisource.org": "Wikisource",
-  "commons.wikimedia.org": "Wikimedia Commons",
-  "dresdner-stadtteile.info": "Dresdner Stadtteile",
-  "dresdens-stadtteile.de": "Dresdner Stadtteile",
-  "bruehl-baden.de": "Gemeinde Brühl",
-  "cossebaude.de": "Cossebaude",
-  "boxdorf.net": "Heimatverein Boxdorf",
-  "elbhang-kurier.de": "Elbhang-Kurier",
-  "hov.isgv.de": "Historisches Ortsverzeichnis",
-};
+// Display names sometimes include historical aliases or omit the article's qualifier.
+const WIKIPEDIA_TITLES = new Map([
+  ["Bodenbach · Tschechien", "Podmokly (Děčín)"],
+  ["Brno (Brünn) · Tschechien", "Brünn"],
+  ["Bühlau · Dresden", "Bühlau/Weißer Hirsch"],
+  ["Cotta · Dresden", "Cotta (Dresden)"],
+  ["Cunnersdorf · Dresden", "Cunnersdorf (Dresden)"],
+  ["Deuben · Sachsen", "Deuben (Freital)"],
+  ["Dobritz · Dresden", "Dobritz (Dresden)"],
+  ["Döhlen · Sachsen", "Döhlen (Freital)"],
+  ["Hermannstadt (Sibiu) · Rumänien", "Hermannstadt"],
+  ["Hultschin (Hlučín) · Tschechien", "Hlučín"],
+  ["Iglau (Jihlava) · Tschechien", "Jihlava"],
+  ["Kap Arkona (Rügen) · Mecklenburg-Vorpommern", "Kap Arkona"],
+  ["Klausenburg (Cluj-Napoca) · Rumänien", "Cluj-Napoca"],
+  ["Klingenberg · Sachsen", "Klingenberg (Sachsen)"],
+  ["Kronstadt (Brașov) · Rumänien", "Brașov"],
+  ["Königsberg (heute Kaliningrad) · Russland", "Königsberg (Preußen)"],
+  ["Leubnitz · Dresden", "Leubnitz-Neuostra"],
+  ["Meran (Merano) · Italien", "Meran"],
+  ["Neudeck (Ogrodzieniec bei Kisielice) · Polen", "Ogrodzieniec (Kisielice)"],
+  ["Neustadt · Dresden", "Neustadt (Dresden)"],
+  ["Plauen · Dresden", "Plauen (Dresden)"],
+  ["Strehlen · Dresden", "Strehlen (Dresden)"],
+  ["Teplitz · Tschechien", "Teplice"],
+  ["Tetschen · Tschechien", "Děčín"],
+  ["Trient (Trento) · Italien", "Trient"],
+  ["Troppau (Opava) · Tschechien", "Opava"],
+  ["Ústí nad Labem (Aussig) · Tschechien", "Ústí nad Labem"],
+  ["Vorwerk Reisewitz · Dresden", "Dresden"],
+  ["Weißig · Dresden", "Weißig (Dresden)"],
+  ["Wilschdorf · Dresden", "Wilschdorf (Dresden)"],
+]);
 
-export function getSourceLabel(url: string): string {
-  const hostname = new URL(url).hostname.replace(/^www\./, "");
-  return SOURCE_LABELS[hostname] ?? hostname;
+export function getPlaceWikipediaLink(
+  street: Pick<StreetProperties, "placeName" | "placeGroup">,
+) {
+  const { placeName, placeGroup } = street;
+  if (!placeName || !placeGroup) return null;
+
+  const title = WIKIPEDIA_TITLES.get(`${placeName} · ${placeGroup}`) ?? placeName;
+  return {
+    url: `https://de.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(" ", "_"))}`,
+    label: "Wikipedia",
+    title: `Wikipedia: ${title}`,
+  };
 }
 
 export function getStreetTriviaLink(

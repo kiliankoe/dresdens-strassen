@@ -10,7 +10,7 @@ import { PLACE_EVIDENCE_BY_STREET_ID } from "../src/lib/place-evidence.ts";
 import { PLACE_EVIDENCE_A_G } from "../src/lib/place-evidence/a-g.ts";
 import { PLACE_EVIDENCE_H_P } from "../src/lib/place-evidence/h-p.ts";
 import { PLACE_EVIDENCE_Q_Z } from "../src/lib/place-evidence/q-z.ts";
-import { getSourceLabel, getStadtwikiTitle, getStreetTriviaLink } from "../src/lib/street-links.ts";
+import { getStadtwikiTitle, getStreetTriviaLink } from "../src/lib/street-links.ts";
 import { readUrlSelection } from "../src/lib/url-selection.ts";
 import type { HistoricalEra, StreetCategory } from "../src/lib/types.ts";
 import { REVIEWED_PLACES } from "./fixtures/place-review-cases.ts";
@@ -169,19 +169,6 @@ describe("reviewed place evidence", () => {
   });
 });
 
-describe("short source labels", () => {
-  test.each([
-    ["https://www.stadtwikidd.de/wiki/Brixener_Stra%C3%9Fe", "Stadtwiki"],
-    ["https://de.wikipedia.org/wiki/Brixen", "Wikipedia"],
-    ["https://de.wikisource.org/wiki/Hantzsch:Birkenhainer_Stra%C3%9Fe", "Wikisource"],
-    ["https://commons.wikimedia.org/wiki/Category:Dresden", "Wikimedia Commons"],
-    ["https://www.dresdner-stadtteile.info/", "Dresdner Stadtteile"],
-    ["https://www.bruehl-baden.de/", "Gemeinde Brühl"],
-    ["https://example.org/article", "example.org"],
-  ])("labels %s as %s", (url, label) => {
-    expect(getSourceLabel(url)).toBe(label);
-  });
-});
 
 describe("routes and unclassified streets", () => {
   function renderGroups(search: string) {
@@ -364,80 +351,37 @@ describe("street trivia links", () => {
   });
 });
 
-describe("place evidence in street details", () => {
-  test("shows Döhlener Straße's recorded naming evidence instead of inferred confidence", () => {
-    const properties = street("13014");
-    expect(properties).toMatchObject({ placeName: "Döhlen", placeGroup: "Sachsen" });
-    expect(properties.placeEvidence?.sources).toContainEqual(expect.objectContaining({
-      url: "https://de.wikisource.org/wiki/Seite:Heft17-18VereinGeschichteDresden1905.pdf/46",
-      note: expect.stringContaining("Richtung nach dem Dorf Döhlen"),
-    }));
-    const html = renderStreet("13014");
-    expect(html).not.toContain("Zuordnung:");
-    expect(html).not.toContain("Durch Quelle belegt");
-    expect(html).toContain("Belege zur Zuordnung");
-    expect(html).toContain(">Wikisource</a>");
-    expect(html).not.toContain("Aus Straßenname abgeleitet");
-    expect(html).not.toContain("mittlere Sicherheit");
-    expect(html).not.toContain("hohe Sicherheit");
-  });
-
-  test.each(entries.filter(([, evidence]) => evidence.assessment === "documented"))(
-    "never shows inferred confidence alongside documented evidence for %s",
-    (id) => {
-      const html = renderStreet(id);
-      expect(html).not.toContain("Zuordnung:");
-      expect(html).not.toContain("Durch Quelle belegt");
-      expect(html).toContain("Belege zur Zuordnung");
-      expect(html).not.toContain("Aus Straßenname abgeleitet");
-      expect(html).not.toContain("mittlere Sicherheit");
-      expect(html).not.toContain("hohe Sicherheit");
-    },
-  );
-
-  test("renders the verified namesake, source link and its explanation", () => {
-    const html = renderStreet("11294");
-    expect(html).not.toContain("Zuordnung:");
-    expect(html).not.toContain("Durch Quelle belegt");
-    expect(html).not.toContain("hohe Sicherheit");
-    expect(html).toContain("<h3>Belege zur Zuordnung</h3>");
-    expect(html).not.toContain("<details");
-    expect(html).not.toContain("<summary");
-    expect(html).toContain("https://www.stadtwikidd.de/wiki/Brixener_Stra%C3%9Fe");
-    expect(html).toContain(">Stadtwiki</a>");
-    expect(html).toContain('title="Stadtwiki Dresden: Brixener Straße"');
-    expect(html).toContain("März 1998");
-    expect(html).toContain('target="_blank"');
-    expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).not.toContain("Durch offizielle Quelle belegt");
-  });
-
-  test("shows uncertainty alongside the link for an inferred namesake", () => {
-    const html = renderStreet("09319");
-    expect(html).not.toContain("Aus Straßenname abgeleitet");
-    expect(html).not.toContain("Zuordnung:");
-    expect(html).not.toContain("mittlere Sicherheit");
-    expect(html).toContain("<h3>Quellen und Unsicherheit</h3>");
-    expect(html).not.toContain("<details");
-    expect(html).toContain("https://www.stadtwikidd.de/wiki/Bregenzer_Weg");
-    expect(html).toContain("unbekannt");
-    expect(html).not.toContain("hohe Sicherheit");
-  });
-
-  test("renders every supporting source rather than only the first", () => {
-    const html = renderStreet("06412");
-    for (const { url, title } of PLACE_EVIDENCE_BY_STREET_ID["06412"].sources) {
-      expect(html).toContain(url);
-      expect(html).toContain(title);
-      expect(html).toContain(`>${getSourceLabel(url)}</a>`);
+describe("place links in street details", () => {
+  test.each([
+    ["11294", "Brixen", "Brixener_Stra%C3%9Fe", "Brixen"],
+    ["09319", "Bregenz", "Bregenzer_Weg", "Bregenz"],
+    ["13014", "Döhlen", null, "D%C3%B6hlen_(Freital)"],
+    ["13016", "Vorwerk Reisewitz", "Reisewitzer_Stra%C3%9Fe", "Dresden"],
+  ])("shows only the street and place links for %s", (id, place, stadtwikiTitle, wikipediaTitle) => {
+    const html = renderStreet(id);
+    expect(html).toContain(`Namensort: ${place} ·`);
+    expect(html.match(/<a /g)).toHaveLength(2);
+    expect(html).toContain('rel="noopener noreferrer">Stadtwiki</a>');
+    if (stadtwikiTitle) {
+      expect(html).toContain(`href="https://www.stadtwikidd.de/wiki/${stadtwikiTitle}"`);
     }
+    expect(html).toContain(`href="https://de.wikipedia.org/wiki/${wikipediaTitle}"`);
+    expect(html).toContain('rel="noopener noreferrer">Wikipedia</a>');
+    expect(html).not.toContain("Belege zur Zuordnung");
+    expect(html).not.toContain("Quellen und Unsicherheit");
+    expect(html).not.toContain("Wikisource");
+    expect(html).not.toContain("März 1998");
   });
 
-  test("does not render an empty source section without evidence", () => {
-    const html = renderStreet("14170");
-    expect(html).not.toContain("mittlere Sicherheit");
-    expect(html).not.toContain("info-panel-evidence");
-    expect(html).not.toContain("<details");
+  test("does not require reviewed evidence to link a place", () => {
+    expect(street("03007").placeEvidence).toBeNull();
+    expect(renderStreet("03007")).toContain('href="https://de.wikipedia.org/wiki/Weimar"');
+  });
+
+  test("does not link Wikipedia for a street without a namesake place", () => {
+    const html = renderStreet("13012");
+    expect(html).toContain(">Stadtwiki</a>");
+    expect(html).not.toContain(">Wikipedia</a>");
   });
 
   test.each(["11294", "09319", "14170", "13012"])(

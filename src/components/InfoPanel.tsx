@@ -1,4 +1,5 @@
-import { getSourceLabel, getStreetTriviaLink } from "../lib/street-links";
+import { Fragment } from "react";
+import { getPlaceWikipediaLink, getStreetTriviaLink } from "../lib/street-links";
 import { listStreetTaxonomies } from "../lib/data";
 import type { StreetProperties, ViewMode } from "../lib/types";
 import {
@@ -26,7 +27,10 @@ export function InfoPanel({ street, onClose, viewMode = "all" }: InfoPanelProps)
   if (!street) return null;
 
   const taxonomies = listStreetTaxonomies(street, viewMode);
-  const triviaLink = street.routeCode ? null : getStreetTriviaLink(street);
+  const triviaLinks = street.routeCode ? [] : [
+    getStreetTriviaLink(street),
+    getPlaceWikipediaLink(street),
+  ].filter((link) => link !== null);
   const villageBoundaries = street.villageName
     ? getVillageBoundaryAreas(street.villageName)
     : [];
@@ -64,16 +68,21 @@ export function InfoPanel({ street, onClose, viewMode = "all" }: InfoPanelProps)
           </li>
         ))}
       </ul>
-      {triviaLink && (
+      {triviaLinks.length > 0 && (
         <p className="info-panel-trivia">
-          <a
-            href={triviaLink.url}
-            title={triviaLink.title}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {triviaLink.label}
-          </a>
+          {triviaLinks.map((link, index) => (
+            <Fragment key={link.url}>
+              {index > 0 && " · "}
+              <a
+                href={link.url}
+                title={link.title}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {link.label}
+              </a>
+            </Fragment>
+          ))}
         </p>
       )}
 
@@ -123,36 +132,9 @@ export function InfoPanel({ street, onClose, viewMode = "all" }: InfoPanelProps)
       )}
 
       {street.placeName && street.placeGroup && (
-        <div className="info-panel-place">
-          <p className="info-panel-description">
-            Namensort: {street.placeName} · {street.placeGroup}
-
-          </p>
-          {street.placeEvidence && (
-            <section className="info-panel-evidence">
-              <h3>
-                {street.placeEvidence.assessment === "documented"
-                  ? "Belege zur Zuordnung"
-                  : "Quellen und Unsicherheit"}
-              </h3>
-              <ul>
-                {street.placeEvidence.sources.map((source) => (
-                  <li key={source.url}>
-                    <a
-                      href={source.url}
-                      title={source.title}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {getSourceLabel(source.url)}
-                    </a>
-                    <p>{source.note}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
+        <p className="info-panel-description">
+          Namensort: {street.placeName} · {street.placeGroup}
+        </p>
       )}
 
       {street.animal && street.animalGroup && (

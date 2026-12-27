@@ -91,8 +91,8 @@ The first evidence pass reviewed all **202** additions with recorded source URLs
 A follow-up reassessed all **38** initial additions: **30** have explicit naming evidence and **8** retain uncertainty. The combined evidence tables now contain **240** entries:
 
 - **183** reviewed entries use `source-backed` / `high` in the data.
-- **57** linked entries remain `street-name-inference` / `medium` in the data. Neither confidence labels nor any classification-method lines are displayed for any classification category; namesake details, source links and specific uncertainty notes remain visible.
-- Both groups show evidence and explanations directly, without a collapsed section. Links use short source names such as **Stadtwiki**, **Wikipedia** or **Wikisource**; full citation titles remain in tooltips. Inference entries use **Quellen und Unsicherheit**, not **Belege zur Zuordnung**.
+- **57** linked entries remain `street-name-inference` / `medium` in the data. Confidence and classification method are not shown in the popup.
+- The popup shows the namesake label and links to the street in Stadtwiki and the place in German Wikipedia. Evidence citations and notes are kept for classification review, not displayed.
 
 `src/lib/place-evidence.ts` combines the alphabetically split evidence tables under `src/lib/place-evidence/`. Each entry has an explicit `assessment` (`documented` or `inference`) and structured `sources` containing a title, HTTPS URL and explanatory note. `place-data.ts` derives classification method/confidence from that assessment. A URL alone never upgrades an entry. The TypeScript test fixture preserves the earlier classification-review expectations; the evidence tables record this newer source assessment.
 
@@ -102,7 +102,7 @@ A follow-up reassessed all **38** initial additions: **30** have explicit naming
 2. Historical dictionaries, street histories and directly relevant secondary accounts can establish a namesake. Label them `source-backed`, **not** `official-record`; citing a municipal resolution indirectly is not the same as inspecting that resolution.
 3. A general page showing that a town exists, a Commons label, a naming cluster or a source's own “probably” is not sufficient. Keep `inference` and explain the limitation.
 4. Where a source is unavailable or returns no readable content, retain the link but state that the namesake could not be checked in this review. Do not treat failed retrieval as evidence against the existing classification.
-5. Separate disagreement about a naming date from disagreement about the namesake. For example, Köttewitzer Straße's source gives inconsistent years but identifies Köttewitz consistently; the date caveat remains visible.
+5. Separate disagreement about a naming date from disagreement about the namesake. For example, Köttewitzer Straße's source gives inconsistent years but identifies Köttewitz consistently; keep the date caveat in the review note.
 
 Examples: Brixener Straße's individual history explicitly identifies Brixen in Italy and cites Kregelin, so it is source-backed. Bregenzer Weg's article calls Bregenz merely a likely namesake and says its origin is unknown, so it remains inferred. Hennersdorfer Weg is supported specifically as Hennersdorf at Augustusburg; Hirschfelder Straße's Commons category is not treated as a historical naming record. Neudecker Straße and Langenauer Weg keep their source-comparison caveats and medium confidence.
 
