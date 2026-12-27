@@ -26,9 +26,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install ripgrep if needed
+        run: |
+          if ! command -v rg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ripgrep
+          fi
+
       - name: Fetch data from WFS
         run: |
-          curl -sf "https://kommisdd.dresden.de/net3/public/ogcsl.ashx?NODEID=2228&Service=WFS&Request=GetFeature&TYPENAMES=cls:L1738&outputFormat=application/geo%2Bjson&SRSNAME=EPSG:4326" \
+          curl --fail --silent --show-error --retry 2 --max-time 60 \
+            "https://kommisdd.dresden.de/net3/public/ogcsl.ashx?NODEID=2228&Service=WFS&Request=GetFeature&TYPENAMES=cls:L1738&outputFormat=application/geo%2Bjson&SRSNAME=EPSG:4326" \
             -o "data/streets.json"
 
       - name: Validate GeoJSON
@@ -53,29 +61,30 @@ jobs:
 
           echo "Validation passed"
 
-      - name: Format
-        run: pnpm run format:streets -- data/streets.json
+      - name: Format streets
+        run: pnpm run format:streets data/streets.json
 
       - name: Refresh protected village boundaries
-        run: pnpm refresh:village-boundaries
+        run: pnpm run refresh:village-boundaries
 
-      - name: Test annotations and boundaries
+      - name: Refresh Stadtwiki street links
+        run: pnpm run refresh:stadtwiki
+
+      - name: Refresh classification candidates
+        run: pnpm run refresh:classification-candidates
+
+      - name: Test refreshed data
         run: pnpm test
 
-      - name: Check for changes
-        id: changes
+      - name: Commit and push refreshed data
         run: |
-          if git diff --quiet "data/streets.json" "data/village-boundaries.json"; then
-            echo "changed=false" >> $GITHUB_OUTPUT
-          else
-            echo "changed=true" >> $GITHUB_OUTPUT
+          git add -- data/streets.json data/village-boundaries.json data/stadtwiki-streets.json data/classification-candidates/*.tsv
+          if git diff --cached --quiet; then
+            echo "No data changes to commit"
+            exit 0
           fi
 
-      - name: Commit and push
-        if: steps.changes.outputs.changed == 'true'
-        run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          git add "data/streets.json" "data/village-boundaries.json"
-          git commit -m "chore(data): update Dresden streets and village boundaries"
+          git commit -m "chore(data): refresh Dresden street data"
           git push
