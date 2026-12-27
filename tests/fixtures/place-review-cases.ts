@@ -454,6 +454,24 @@ const cases = [
   ["02038", "Zitzschewiger Straße", "Zitzschewig (Radebeul)", "Sachsen", "bundesland", false],
   ["10070", "Zschachwitzer Straße", "Zschachwitz", "Dresden", "city", false],
   ["12095", "Ölsaer Weg", "Oelsa (Rabenau)", "Sachsen", "bundesland", false],
+  // Regions and landscapes, December 2026.
+  ["05022", "Helgolandstraße", "Helgoland", "Schleswig-Holstein", "bundesland", false],
+  ["05160", "Arkonastraße", "Kap Arkona (Rügen)", "Mecklenburg-Vorpommern", "bundesland", false],
+  ["10269", "Spreewalder Straße", "Spreewald", "Brandenburg", "bundesland", false],
+  ["12027", "Bayrische Straße", "Bayern", "Bayern", "bundesland", false],
+  ["00077", "Lothringer Straße", "Lothringen", "Frankreich", "country", false],
+  ["06023", "Böhmische Straße", "Böhmen", "Tschechien", "country", false],
+  ["08038", "Elsasser Straße", "Elsass", "Frankreich", "country", false],
+  ["08060", "Lothringer Weg", "Lothringen", "Frankreich", "country", false],
+  ["09123", "Österreicher Straße", "Österreich", "Österreich", "country", false],
+  ["09130", "Kärntner Weg", "Kärnten", "Österreich", "country", false],
+  ["09131", "Burgenlandstraße", "Burgenland", "Österreich", "country", false],
+  ["09132", "Steirische Straße", "Steiermark", "Österreich", "country", false],
+  ["09137", "Krainer Straße", "Krain", "Slowenien", "country", false],
+  ["09150", "Gasteiner Straße", "Gasteinertal", "Österreich", "country", false],
+  ["09320", "Tiroler Straße", "Tirol", "Österreich", "country", false],
+  ["10161", "Südtiroler Straße", "Südtirol", "Italien", "country", false],
+  ["10174", "Siebenbürgener Straße", "Siebenbürgen", "Rumänien", "country", false],
 ] satisfies PlaceReviewCase[];
 
 export const REVIEWED_PLACES = cases.map(

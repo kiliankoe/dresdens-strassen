@@ -30,6 +30,7 @@ import type {
   HistoricalEra,
   StreetCategory,
   StreetProperties,
+  ThemeViewMode,
 } from "./lib/types";
 import {
   getActiveFilters,
@@ -118,6 +119,7 @@ function App() {
       filters.eraFilter,
       filters.placeFilters,
       filters.natureFilters,
+      filters.themeFilters,
     );
   }, [allData, filters]);
 
@@ -260,6 +262,24 @@ function App() {
 
   const natureGroups = useMemo(() => Object.keys(natureCounts), [natureCounts]);
 
+  const themeCounts = useMemo(() => {
+    const counts: Record<ThemeViewMode, Record<string, number>> = {
+      landmarks: {},
+      history: {},
+    };
+    for (const feature of allData?.features ?? []) {
+      const { themeView, themeGroup } = feature.properties;
+      if (!themeView || !themeGroup) continue;
+      counts[themeView][themeGroup] = (counts[themeView][themeGroup] ?? 0) + 1;
+    }
+    return counts;
+  }, [allData]);
+
+  const themeGroups = useMemo(
+    () => Object.values(themeCounts).flatMap((counts) => Object.keys(counts)),
+    [themeCounts],
+  );
+
   const { unclassifiedStreets, villageStreets } = useMemo(() => {
     const streets = (allData?.features ?? [])
       .map((feature) => feature.properties)
@@ -315,6 +335,7 @@ function App() {
         viewMode={filters.viewMode}
         placeGroups={placeGroups}
         natureGroups={natureGroups}
+        themeGroups={themeGroups}
       />
       <Legend
         themePreference={themePreference}
@@ -327,6 +348,7 @@ function App() {
         germanyCounts={germanyCounts}
         foreignCounts={foreignCounts}
         natureCounts={natureCounts}
+        themeCounts={themeCounts}
         unclassifiedStreets={unclassifiedStreets}
         villageStreets={villageStreets}
         selectedStreetId={selectedStreet?.strIdent ?? null}

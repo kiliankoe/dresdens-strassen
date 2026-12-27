@@ -139,6 +139,7 @@ function props(overrides: Partial<Props> = {}): Props {
     viewMode: "gender",
     placeGroups: ["Deutschland"],
     natureGroups: ["Tiere"],
+    themeGroups: ["Berge & Felsen"],
     ...overrides,
   };
 }

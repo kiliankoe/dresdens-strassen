@@ -30,6 +30,11 @@ export interface StreetProperties {
   villageName: string | null;
   villageClassificationMethod: PlaceClassificationMethod | null;
   villageClassificationConfidence: PlaceClassificationConfidence | null;
+  themeView: ThemeViewMode | null;
+  themeGroup: string | null;
+  themeSubject: string | null;
+  themeClassificationMethod: PlaceClassificationMethod | null;
+  themeClassificationConfidence: PlaceClassificationConfidence | null;
 }
 
 export type StreetFeature = Feature<
@@ -54,8 +59,21 @@ export type ViewMode =
   | "germany"
   | "foreign"
   | "nature"
+  | "landmarks"
+  | "history"
   | "villages"
   | "unclassified";
+
+export type ThemeViewMode = Extract<ViewMode, "landmarks" | "history">;
+
+export const THEME_VIEW_LABELS: Record<ThemeViewMode, string> = {
+  landmarks: "Landschaft & Wahrzeichen",
+  history: "Stadtgeschichte",
+};
+
+export function isThemeView(viewMode: ViewMode): viewMode is ThemeViewMode {
+  return viewMode === "landmarks" || viewMode === "history";
+}
 
 export interface PlaceEvidenceSource {
   title: string;
@@ -188,4 +206,5 @@ export interface FilterState {
   eraFilter: HistoricalEra | "all";
   placeFilters: string[];
   natureFilters: string[];
+  themeFilters: string[];
 }

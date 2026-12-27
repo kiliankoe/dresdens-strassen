@@ -6,7 +6,9 @@ import type {
 import { ANIMAL_BY_STREET_ID } from "./animal-data";
 import { PLACE_BY_STREET_ID } from "./place-data";
 import { PLANT_BY_STREET_ID } from "./plant-data";
+import { THEME_BY_STREET_ID } from "./theme-data";
 import { VILLAGE_BY_STREET_ID } from "./village-data";
+import { isThemeView } from "./types";
 import type {
   HistoricalEra,
   StreetCategory,
@@ -111,6 +113,7 @@ export function parseGeoJSON(
     const animal = ANIMAL_BY_STREET_ID[raw.str_ident];
     const plant = PLANT_BY_STREET_ID[raw.str_ident];
     const village = VILLAGE_BY_STREET_ID[raw.str_ident];
+    const theme = THEME_BY_STREET_ID[raw.str_ident];
 
     // Explicitly recreate geometry to ensure proper structure
     const geometry: LineString | MultiLineString =
@@ -157,6 +160,11 @@ export function parseGeoJSON(
         villageName: village?.village ?? null,
         villageClassificationMethod: village?.classificationMethod ?? null,
         villageClassificationConfidence: village?.classificationConfidence ?? null,
+        themeView: theme?.view ?? null,
+        themeGroup: theme?.group ?? null,
+        themeSubject: theme?.subject ?? null,
+        themeClassificationMethod: theme?.classificationMethod ?? null,
+        themeClassificationConfidence: theme?.classificationConfidence ?? null,
       },
     };
   });
@@ -174,6 +182,7 @@ export function isUnclassifiedStreet(street: StreetProperties): boolean {
     !street.animal &&
     !street.plant &&
     !street.villageName &&
+    !street.themeGroup &&
     !DESCRIPTIVE_LOCATION_NAME.test(street.name)
   );
 }
@@ -187,6 +196,7 @@ export function filterFeatures(
   eraFilter: HistoricalEra | "all",
   placeFilters: string[],
   natureFilters: string[] = [],
+  themeFilters: string[] = [],
 ): FeatureCollection<LineString | MultiLineString, StreetProperties> {
   const filtered = data.features.filter((feature) => {
     const {
@@ -197,6 +207,8 @@ export function filterFeatures(
       placeGroup,
       placeKind,
       natureGroup,
+      themeView,
+      themeGroup,
     } = feature.properties;
 
     if (viewMode === "germany" || viewMode === "foreign") {
@@ -222,6 +234,11 @@ export function filterFeatures(
         return false;
       }
       return true;
+    }
+
+    if (isThemeView(viewMode)) {
+      if (themeView !== viewMode || !themeGroup) return false;
+      return themeFilters.length === 0 || themeFilters.includes(themeGroup);
     }
 
     if (viewMode === "villages") {

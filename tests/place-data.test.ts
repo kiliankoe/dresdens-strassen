@@ -266,7 +266,7 @@ describe("full unclassified-list place review", () => {
   );
   const parsed = parseGeoJSON(snapshot);
   test("keeps a unique regression case for every reviewed addition", () => {
-    expect(REVIEWED_PLACES).toHaveLength(443);
+    expect(REVIEWED_PLACES).toHaveLength(460);
     expect(new Set(REVIEWED_PLACES.map(({ id }) => id)).size)
       .toBe(REVIEWED_PLACES.length);
     for (const { id, name, place, group } of REVIEWED_PLACES) {

@@ -1,6 +1,12 @@
 import { getSourceLabel, getStreetTriviaLink } from "../lib/street-links";
 import type { StreetProperties } from "../lib/types";
-import { CATEGORY_LABELS, COLORS, ERA_COLORS, ERA_LABELS } from "../lib/types";
+import {
+  CATEGORY_LABELS,
+  COLORS,
+  ERA_COLORS,
+  ERA_LABELS,
+  THEME_VIEW_LABELS,
+} from "../lib/types";
 import {
   getVillageBoundaryAreas,
   getVillageBoundaryMapUrl,
@@ -144,6 +150,13 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
       {street.plant && street.plantGroup && (
         <p className="info-panel-description">
           Pflanze: {street.plant} · {street.plantGroup}
+        </p>
+      )}
+
+      {street.themeView && street.themeSubject && street.themeGroup && (
+        <p className="info-panel-description">
+          {THEME_VIEW_LABELS[street.themeView]}: {street.themeSubject} ·{" "}
+          {street.themeGroup}
         </p>
       )}
 
