@@ -23,7 +23,7 @@ interface InfoPanelProps {
 export function InfoPanel({ street, onClose }: InfoPanelProps) {
   if (!street) return null;
 
-  const triviaLink = getStreetTriviaLink(street);
+  const triviaLink = street.routeCode ? null : getStreetTriviaLink(street);
   const villageBoundaries = street.villageName
     ? getVillageBoundaryAreas(street.villageName)
     : [];
@@ -52,16 +52,18 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
       </button>
 
       <h2 className="info-panel-title">{street.name}</h2>
-      <p className="info-panel-trivia">
-        <a
-          href={triviaLink.url}
-          title={triviaLink.title}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {triviaLink.label}
-        </a>
-      </p>
+      {triviaLink && (
+        <p className="info-panel-trivia">
+          <a
+            href={triviaLink.url}
+            title={triviaLink.title}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {triviaLink.label}
+          </a>
+        </p>
+      )}
 
       {street.person && (
         <div className="info-panel-person">
@@ -208,12 +210,6 @@ export function InfoPanel({ street, onClose }: InfoPanelProps) {
             </section>
           )}
         </div>
-      )}
-
-      {!street.person && !street.placeName && !street.villageName && (
-        <p className="info-panel-no-person">
-          Diese Straße ist nicht nach einer Person benannt.
-        </p>
       )}
     </div>
   );

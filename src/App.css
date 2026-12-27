@@ -121,6 +121,19 @@
   color: var(--color-text-secondary);
 }
 
+.legend-street-group {
+  margin-top: 0.75rem;
+}
+
+.legend-street-group h4 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.legend-street-group .legend-street-list {
+  margin-top: 0.25rem;
+}
+
 .legend-street-list {
   display: flex;
   flex-direction: column;
@@ -234,21 +247,6 @@
   border-radius: 6px;
 }
 
-.legend-more {
-  margin-top: 0.25rem;
-  padding: 0.25rem;
-  background: var(--color-bg-muted);
-  border-radius: 6px;
-}
-
-.legend-more > summary {
-  width: fit-content;
-}
-
-.legend-more > .legend-toggle-group {
-  margin-top: 0.25rem;
-  padding: 0;
-}
 
 .toggle-button {
   flex: 1;
@@ -496,11 +494,6 @@
   color: var(--color-text-secondary);
 }
 
-.info-panel-no-person {
-  font-size: 0.875rem;
-  color: var(--color-text-secondary);
-  font-style: italic;
-}
 
 /* Responsive */
 @media (min-width: 768px) {

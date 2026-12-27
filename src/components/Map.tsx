@@ -10,6 +10,8 @@ import {
   isThemeView,
 } from "../lib/types";
 import { getThemeGroupColor } from "../lib/theme-data";
+import { ROUTE_COLORS } from "../lib/data";
+import { STADTWIKI_GROUPS } from "../lib/street-links";
 import villageBoundaryDataUrl from "../../data/village-boundaries.json?url";
 import {
   VILLAGE_BOUNDARY_ATTRIBUTION,
@@ -84,8 +86,22 @@ function getLineColorExpression(
     return ["literal", getPlaceGroupColor("Alte Dorfkerne")];
   }
 
+  if (viewMode === "routes") {
+    return [
+      "match",
+      ["get", "routeCode"],
+      ...Object.entries(ROUTE_COLORS).flat(),
+      COLORS.neutral,
+    ] as unknown as maplibregl.ExpressionSpecification;
+  }
+
   if (viewMode === "unclassified") {
-    return ["literal", COLORS.neutral];
+    return [
+      "match",
+      ["get", "stadtwikiGroup"],
+      ...Object.entries(STADTWIKI_GROUPS).flatMap(([group, { color }]) => [group, color]),
+      COLORS.neutral,
+    ] as unknown as maplibregl.ExpressionSpecification;
   }
 
   return [

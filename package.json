@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "format:streets": "node --experimental-strip-types scripts/format-streets.ts",
     "refresh:village-boundaries": "node --experimental-strip-types scripts/refresh-village-boundaries.ts",
+    "refresh:stadtwiki": "node scripts/refresh-stadtwiki.mjs",
     "test": "node --experimental-strip-types --test tests/format-streets.test.ts && vitest run tests/place-data.test.ts tests/theme-data.test.ts tests/place-evidence.test.ts tests/village-boundaries.test.ts tests/village-boundary-layer.test.ts tests/url-selection.test.ts tests/theme.test.ts tests/map-theme.test.ts"
   },
   "dependencies": {

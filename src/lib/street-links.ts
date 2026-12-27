@@ -1,4 +1,22 @@
-import type { StreetProperties } from "./types";
+import stadtwikiStreets from "../../data/stadtwiki-streets.json";
+import type { StadtwikiGroup, StreetProperties } from "./types";
+
+export const STADTWIKI_GROUPS = {
+  found: { label: "Mit Stadtwiki-Seite", color: "#168373" },
+  missing: { label: "Ohne gefundene Stadtwiki-Seite", color: "#c46312" },
+  unknown: { label: "Stadtwiki offen", color: "#7665a6" },
+} satisfies Record<StadtwikiGroup, { label: string; color: string }>;
+
+const streetTitles: Partial<Record<string, string | null>> = stadtwikiStreets;
+
+export function getStadtwikiTitle(name: string): string | null | undefined {
+  return Object.hasOwn(streetTitles, name) ? streetTitles[name] : undefined;
+}
+
+export function getStadtwikiGroup(name: string): StadtwikiGroup {
+  const title = getStadtwikiTitle(name);
+  return title === undefined ? "unknown" : title === null ? "missing" : "found";
+}
 
 const SOURCE_LABELS: Record<string, string> = {
   "stadtwikidd.de": "Stadtwiki",
@@ -36,6 +54,15 @@ export function getStreetTriviaLink(
 
   if (article) {
     return { url: article.url, label: "Stadtwiki", title: article.title };
+  }
+
+  const title = getStadtwikiTitle(street.name);
+  if (title) {
+    return {
+      url: `https://www.stadtwikidd.de/wiki/${encodeURIComponent(title.replaceAll(" ", "_"))}`,
+      label: "Stadtwiki",
+      title: `Stadtwiki Dresden: ${title}`,
+    };
   }
 
   return {

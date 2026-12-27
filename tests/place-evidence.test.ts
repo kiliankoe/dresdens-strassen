@@ -3,13 +3,16 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { InfoPanel } from "../src/components/InfoPanel.tsx";
-import { parseGeoJSON, type WFSGeoJSON } from "../src/lib/data.ts";
+import { Legend } from "../src/components/Legend.tsx";
+import { filterFeatures, getRouteCode, listStreets, parseGeoJSON, type WFSGeoJSON } from "../src/lib/data.ts";
 import { PLACE_BY_STREET_ID } from "../src/lib/place-data.ts";
 import { PLACE_EVIDENCE_BY_STREET_ID } from "../src/lib/place-evidence.ts";
 import { PLACE_EVIDENCE_A_G } from "../src/lib/place-evidence/a-g.ts";
 import { PLACE_EVIDENCE_H_P } from "../src/lib/place-evidence/h-p.ts";
 import { PLACE_EVIDENCE_Q_Z } from "../src/lib/place-evidence/q-z.ts";
-import { getSourceLabel, getStreetTriviaLink } from "../src/lib/street-links.ts";
+import { getSourceLabel, getStadtwikiTitle, getStreetTriviaLink } from "../src/lib/street-links.ts";
+import { readUrlSelection } from "../src/lib/url-selection.ts";
+import type { HistoricalEra, StreetCategory } from "../src/lib/types.ts";
 import { REVIEWED_PLACES } from "./fixtures/place-review-cases.ts";
 
 const snapshot: WFSGeoJSON = JSON.parse(
@@ -180,7 +183,100 @@ describe("short source labels", () => {
   });
 });
 
+describe("routes and unclassified streets", () => {
+  function renderGroups(search: string) {
+      const { filters } = readUrlSelection(search);
+      const filtered = filterFeatures(parsed, false, filters.viewMode, "all", [], "all", [], [], [], filters.routeFilters, filters.stadtwikiFilters);
+      return renderToStaticMarkup(createElement(Legend, {
+        filters,
+        themePreference: "system",
+        stats: { total: 0, namedAfterPerson: 0, female: 0, male: 0 },
+        categoryCounts: {} as Record<StreetCategory, number>,
+        eraCounts: {} as Record<HistoricalEra, number>,
+        germanyCounts: {}, foreignCounts: {}, natureCounts: {},
+        themeCounts: { landmarks: {}, history: {} },
+        routeCounts: { BAB: 16, "Straba-Gleis": 9 },
+        stadtwikiCounts: { found: 630, missing: 11, unknown: 0 },
+        listedStreets: listStreets(filtered.features),
+        selectedStreetId: null,
+        onThemeChange() {}, onFilterChange() {}, onStreetSelect() {}, onAboutClick() {},
+      }));
+    }
+
+  test("renders every view toggle without a separate disclosure", () => {
+    const legend = renderGroups("");
+    expect(legend).not.toContain("<details");
+    expect(legend).toContain(">Alte Dorfkerne</button>");
+    expect(legend).toContain(">Verkehrswege</button>");
+    expect(legend).toContain(">Unklassifiziert</button>");
+  });
+
+  test("shows route lists only for checked groups", () => {
+    const all = renderGroups("?view=routes");
+    expect(all).not.toContain("legend-street-list");
+    const selected = renderGroups("?view=routes&route=Straba-Gleis");
+    expect(selected).toContain("Straba-Gleis-Hellerau");
+    expect(selected).not.toContain("BAB A13");
+  });
+  test("shows only the selected Stadtwiki group and hides the empty unresolved group", () => {
+    const all = renderGroups("?view=unclassified");
+    expect(all).not.toContain("legend-street-list");
+    expect(all).not.toContain("Stadtwiki offen");
+    const missing = renderGroups("?view=unclassified&wiki=missing");
+    expect(missing).toContain("1.Steinweg");
+    expect(missing).not.toContain("Grenzweg (SW)");
+    expect(missing).not.toContain("Frankenbergstraße");
+    const found = renderGroups("?view=unclassified&wiki=found");
+    expect(found).toContain("Frankenbergstraße");
+    expect(found).toContain("Grenzweg (SW)");
+  });
+
+  test("limits Verkehrswege to the selected route groups", () => {
+    const filtered = filterFeatures(parsed, false, "routes", "all", [], "all", [], [], [], ["BAB", "Straba-Gleis"]);
+    const codes = listStreets(filtered.features).map(({ name }) => getRouteCode(name));
+    expect(new Set(codes)).toEqual(new Set(["BAB", "Straba-Gleis"]));
+  });
+  test("puts route prefixes in their own view, outside the unclassified view", () => {
+    const routes = listStreets(filterFeatures(parsed, false, "routes", "all", [], "all", []).features);
+    const unclassified = listStreets(filterFeatures(parsed, false, "unclassified", "all", [], "all", []).features);
+    expect(new Set(routes.map(({ name }) => getRouteCode(name))))
+      .toEqual(new Set(["BL", "ÖFW", "BAB", "ÖW", "ÖRW", "WW", "Straba-Gleis", "Bergbahnen", "Brücken"]));
+    expect(unclassified.every(({ name }) => !getRouteCode(name))).toBe(true);
+    expect(getRouteCode("öw  1 - Cossebaude")).toBe("ÖW");
+    expect(getRouteCode("Blumenstraße")).toBeUndefined();
+    expect(getRouteCode("Straba-Gleis-Hellerau")).toBe("Straba-Gleis");
+    expect(getRouteCode("Straba-Gleisweg")).toBeUndefined();
+    expect(getRouteCode("öfw100 - Strehlen")).toBe("ÖFW");
+    expect(getRouteCode("ÖFW121- Loschwitz/Neustadt")).toBe("ÖFW");
+    expect(getRouteCode("Schwebebahn Loschwitz-Oberloschwitz")).toBe("Bergbahnen");
+    expect(getRouteCode("Standseilbahn Loschwitz - WHirsch")).toBe("Bergbahnen");
+    expect(getRouteCode("Albertbrücke")).toBe("Brücken");
+    expect(getRouteCode("Brückenstraße")).toBeUndefined();
+    expect(getRouteCode("Bergbahnstraße")).toBeUndefined();
+  });
+});
+
 describe("street trivia links", () => {
+  test("omits Stadtwiki links for every Verkehrswege group", () => {
+    const routes = filterFeatures(parsed, false, "routes", "all", [], "all", []);
+    const examples = new Map(routes.features.map(({ properties }) => [properties.routeCode, properties]));
+    expect(examples.size).toBe(9);
+    for (const { strIdent } of examples.values()) {
+      expect(renderStreet(strIdent)).not.toContain("stadtwikidd.de");
+    }
+  });
+  test("links to the checked article, including district titles and redirects", () => {
+    expect(getStadtwikiTitle("Badstraße (LB)")).toBe("Badstraße (Langebrück)");
+    expect(renderStreet("13012")).toContain("/wiki/Frankenbergstra%C3%9Fe");
+    expect(getStreetTriviaLink({ name: "Hellersiedlung Weg A", placeEvidence: null }).url)
+      .toBe("https://www.stadtwikidd.de/wiki/Hellersiedlung_Weg_A-N");
+  });
+
+  test("distinguishes a checked miss from an unresolved lookup", () => {
+    expect(getStadtwikiTitle("1.Steinweg")).toBeNull();
+    expect(getStadtwikiTitle("Grenzweg (SW)")).toBe("Grenzweg (Weißig)");
+    expect(getStadtwikiTitle("Nicht geprüfte Teststraße")).toBeUndefined();
+  });
   test.each(["11294", "09319"])(
     "uses a recorded street article regardless of confidence for %s",
     (id) => {
@@ -198,7 +294,7 @@ describe("street trivia links", () => {
     );
   });
 
-  test.each(["14170", "14323", "14069", "13012", "13019", "00118"])(
+  test.each(["14170", "14323", "14069", "13019", "00118"])(
     "offers a search without claiming an article exists for %s",
     (id) => {
       const properties = street(id);
@@ -314,8 +410,8 @@ describe("place evidence in street details", () => {
     expect(html).not.toContain("<details");
   });
 
-  test.each(["11294", "09319", "14170"])(
-    "omits the no-person message for place-classified street %s",
+  test.each(["11294", "09319", "14170", "13012"])(
+    "omits the no-person disclaimer for street %s",
     (id) => {
       expect(renderStreet(id)).not.toContain(
         "Diese Straße ist nicht nach einer Person benannt.",
@@ -323,11 +419,6 @@ describe("place evidence in street details", () => {
     },
   );
 
-  test("keeps the no-person message for non-place streets without a person", () => {
-    expect(renderStreet("13012")).toContain(
-      "Diese Straße ist nicht nach einer Person benannt.",
-    );
-  });
 
   test("omits the confidence statement for Weimarische Straße", () => {
     const html = renderStreet("03007");

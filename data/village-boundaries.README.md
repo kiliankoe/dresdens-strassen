@@ -53,8 +53,7 @@ The Themenstadtplan link retains `TH=SPA_ERHALTGSATZ` and adds the documented
 conservation layer enabled; it does not claim to select the ordinance polygon.
 The general layer metadata remains linked in the legend; the license link is
 retained in street details. These outline-source links appear only for matched
-villages, not for all village annotations. All village-centre streets omit the
-no-person message.
+villages, not for all village annotations.
 
 Link syntax: [cardo API documentation](https://www.cardogis.com/WFS3Server#items)
 and [Themenstadtplan help](https://stadtplan.dresden.de/content.aspx?method=Help%2CApplicationContent).

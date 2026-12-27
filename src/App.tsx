@@ -15,6 +15,7 @@ import { Legend } from "./components/Legend";
 import { Map } from "./components/Map";
 import {
   filterFeatures,
+  isUnclassifiedStreet,
   listStreets,
   parseGeoJSON,
   type WFSGeoJSON,
@@ -120,6 +121,8 @@ function App() {
       filters.placeFilters,
       filters.natureFilters,
       filters.themeFilters,
+      filters.routeFilters,
+      filters.stadtwikiFilters,
     );
   }, [allData, filters]);
 
@@ -280,6 +283,20 @@ function App() {
     [themeCounts],
   );
 
+  const { routeCounts, stadtwikiCounts } = useMemo(() => {
+    const routeCounts: Record<string, number> = {};
+    const stadtwikiCounts = { found: 0, missing: 0, unknown: 0 };
+    const seen = new Set<string>();
+    for (const { properties } of allData?.features ?? []) {
+      const { routeCode, strIdent, stadtwikiGroup } = properties;
+      if (seen.has(strIdent)) continue;
+      seen.add(strIdent);
+      if (routeCode) routeCounts[routeCode] = (routeCounts[routeCode] ?? 0) + 1;
+      else if (isUnclassifiedStreet(properties)) stadtwikiCounts[stadtwikiGroup]++;
+    }
+    return { routeCounts, stadtwikiCounts };
+  }, [allData]);
+
   const listedStreets = useMemo(
     () => listStreets(filteredData?.features ?? []),
     [filteredData],
@@ -339,6 +356,8 @@ function App() {
         foreignCounts={foreignCounts}
         natureCounts={natureCounts}
         themeCounts={themeCounts}
+        routeCounts={routeCounts}
+        stadtwikiCounts={stadtwikiCounts}
         listedStreets={listedStreets}
         selectedStreetId={selectedStreet?.strIdent ?? null}
         onStreetSelect={handleStreetClick}

@@ -4,6 +4,8 @@ export interface StreetProperties {
   strIdent: string;
   name: string;
   nameShort: string;
+  routeCode: string | null;
+  stadtwikiGroup: StadtwikiGroup;
   person: string | null;
   description: string | null;
   birthYear: string | null;
@@ -62,6 +64,7 @@ export type ViewMode =
   | "landmarks"
   | "history"
   | "villages"
+  | "routes"
   | "unclassified";
 
 export type ThemeViewMode = Extract<ViewMode, "landmarks" | "history">;
@@ -197,6 +200,7 @@ export function getPlaceGroupColor(group: string): string {
 }
 
 export type PersonGender = "female" | "male";
+export type StadtwikiGroup = "found" | "missing" | "unknown";
 
 export interface FilterState {
   showAllStreets: boolean;
@@ -207,4 +211,6 @@ export interface FilterState {
   placeFilters: string[];
   natureFilters: string[];
   themeFilters: string[];
+  routeFilters: string[];
+  stadtwikiFilters: string[];
 }

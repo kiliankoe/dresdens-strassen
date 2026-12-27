@@ -23,12 +23,13 @@ const VIEW_MODES: Record<ViewMode, true> = {
   landmarks: true,
   history: true,
   villages: true,
+  routes: true,
   unclassified: true,
 };
 
 const GENDERS: Record<PersonGender, true> = { female: true, male: true };
 const MANAGED_KEYS = [
-  "view", "street", "gender", "category", "era", "place", "nature", "theme",
+  "view", "street", "gender", "category", "era", "place", "nature", "theme", "route", "wiki",
     "all",
 ];
 const CHANGE_EVENT = "dresdens-strassen:url-selection-change";
@@ -72,6 +73,8 @@ export function readUrlSelection(search: string): UrlSelection {
       placeFilters: textList(params.getAll("place")),
       natureFilters: textList(params.getAll("nature")),
       themeFilters: textList(params.getAll("theme")),
+      routeFilters: textList(params.getAll("route")),
+      stadtwikiFilters: textList(params.getAll("wiki")),
     },
     streetId: streetIdValue(params.get("street")),
   };
@@ -89,6 +92,8 @@ export function getActiveFilters(filters: FilterState): FilterState {
     placeFilters: isPlaceView ? filters.placeFilters : [],
     natureFilters: viewMode === "nature" ? filters.natureFilters : [],
     themeFilters: isThemeView(viewMode) ? filters.themeFilters : [],
+    routeFilters: viewMode === "routes" ? filters.routeFilters : [],
+    stadtwikiFilters: viewMode === "unclassified" ? filters.stadtwikiFilters : [],
     showAllStreets: isPersonView || isPlaceView ? filters.showAllStreets : false,
   };
 }
@@ -121,6 +126,12 @@ export function getUrlForSelection(
   }
   for (const theme of textList(filters.themeFilters)) {
     params.append("theme", theme);
+  }
+  for (const route of textList(filters.routeFilters)) {
+    params.append("route", route);
+  }
+  for (const group of textList(filters.stadtwikiFilters)) {
+    params.append("wiki", group);
   }
   if (filters.showAllStreets) params.append("all", "1");
   return url.href;

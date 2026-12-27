@@ -2,6 +2,8 @@
 import type { LayerSpecification } from "maplibre-gl";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Map as StreetMap } from "../src/components/Map";
+import { ROUTE_COLORS } from "../src/lib/data";
+import { STADTWIKI_GROUPS } from "../src/lib/street-links";
 import { COLORS, getPlaceGroupColor } from "../src/lib/types";
 import { getVillageBoundaryPaint, VILLAGE_BOUNDARY_LAYER_ID } from "../src/lib/village-boundary-layer";
 
@@ -173,6 +175,24 @@ afterEach(() => {
 });
 
 describe("map theme lifecycle", () => {
+  test("colors unclassified streets by Stadtwiki result", () => {
+    const map = render(props({ viewMode: "unclassified" }));
+    map.emit("style.load");
+    const palette = Object.entries(STADTWIKI_GROUPS).flatMap(([group, { color }]) => [group, color]);
+    expect(map.layers.get("streets-line")?.paint).toMatchObject({
+      "line-color": ["match", ["get", "stadtwikiGroup"], ...palette, COLORS.neutral],
+    });
+    expect(new Set(Object.values(STADTWIKI_GROUPS).map(({ color }) => color)).size).toBe(3);
+  });
+
+  test("colors Verkehrswege by the same route palette as the legend", () => {
+    const map = render(props({ viewMode: "routes" }));
+    map.emit("style.load");
+    expect(map.layers.get("streets-line")?.paint).toMatchObject({
+      "line-color": ["match", ["get", "routeCode"], ...Object.entries(ROUTE_COLORS).flat(), COLORS.neutral],
+    });
+    expect(new Set(Object.values(ROUTE_COLORS)).size).toBe(Object.keys(ROUTE_COLORS).length);
+  });
   test.each(["light", "dark"] as const)("starts with the %s basemap and latest state after delayed initial load", (theme) => {
     let current = props({ theme });
     const map = render(current);

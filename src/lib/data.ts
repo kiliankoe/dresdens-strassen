@@ -9,6 +9,7 @@ import { PLANT_BY_STREET_ID } from "./plant-data";
 import { THEME_BY_STREET_ID } from "./theme-data";
 import { VILLAGE_BY_STREET_ID } from "./village-data";
 import { isThemeView } from "./types";
+import { getStadtwikiGroup } from "./street-links";
 import type {
   HistoricalEra,
   StreetCategory,
@@ -134,6 +135,8 @@ export function parseGeoJSON(
         strIdent: raw.str_ident,
         name: raw.strasse,
         nameShort: raw.strasse_kurz,
+        routeCode: getRouteCode(raw.strasse) ?? null,
+        stadtwikiGroup: getStadtwikiGroup(raw.strasse),
         person: hasPerson ? raw.person : null,
         description: raw.zusatz || null,
         birthYear: parseYear(raw.geb),
@@ -175,6 +178,34 @@ export function parseGeoJSON(
 const DESCRIPTIVE_LOCATION_NAME =
   /^(am|an (der|dem|den)|auf (der|dem|den)|bei(m| (der|dem|den))?|im|in (der|dem|den)|zum|zur|hinter( (der|dem|den))?|vor( (der|dem|den))?|über( (der|dem|den))?|unter( (der|dem|den))?|zwischen|gegenüber|entlang|durch)(\s|$)/i;
 
+const TRAM_TRACK_CODE = "Straba-Gleis";
+const NAMED_BRIDGES = new Set([
+  "Albertbrücke", "Augustusbrücke", "Carolabrücke", "Flügelwegbrücke",
+  "Kleine Marienbrücke", "Löbtauer Brücke", "Loschwitzer Brücke", "Marienbrücke",
+  "Niederwarthaer Brücke", "Nossener Brücke", "Waldschlößchenbrücke",
+]);
+export const ROUTE_COLORS = {
+  BL: "#7656c5",
+  ÖFW: "#278147",
+  BAB: "#d05a18",
+  ÖW: "#0f8389",
+  ÖRW: "#326ad1",
+  WW: "#97711a",
+  [TRAM_TRACK_CODE]: "#c2458b",
+  Bergbahnen: "#a74539",
+  Brücken: "#586b27",
+};
+export const ROUTE_CODES = Object.keys(ROUTE_COLORS);
+
+export function getRouteCode(name: string): string | undefined {
+  if (name.toLowerCase().startsWith(`${TRAM_TRACK_CODE.toLowerCase()}-`)) {
+    return TRAM_TRACK_CODE;
+  }
+  if (/^(?:Schwebebahn|Standseilbahn)(?:\s|$)/iu.test(name)) return "Bergbahnen";
+  if (NAMED_BRIDGES.has(name)) return "Brücken";
+  return /^(BL|ÖFW|BAB|ÖW|ÖRW|WW)(?=\s|\d|$)/iu.exec(name)?.[1].toUpperCase();
+}
+
 export function isUnclassifiedStreet(street: StreetProperties): boolean {
   return (
     !street.person &&
@@ -183,6 +214,7 @@ export function isUnclassifiedStreet(street: StreetProperties): boolean {
     !street.plant &&
     !street.villageName &&
     !street.themeGroup &&
+    !street.routeCode &&
     !DESCRIPTIVE_LOCATION_NAME.test(street.name)
   );
 }
@@ -209,6 +241,8 @@ export function filterFeatures(
   placeFilters: string[],
   natureFilters: string[] = [],
   themeFilters: string[] = [],
+  routeFilters: string[] = [],
+  stadtwikiFilters: string[] = [],
 ): FeatureCollection<LineString | MultiLineString, StreetProperties> {
   const filtered = data.features.filter((feature) => {
     const {
@@ -257,8 +291,14 @@ export function filterFeatures(
       return Boolean(feature.properties.villageName);
     }
 
+    if (viewMode === "routes") {
+      const { routeCode } = feature.properties;
+      return routeCode !== null && (routeFilters.length === 0 || routeFilters.includes(routeCode));
+    }
+
     if (viewMode === "unclassified") {
-      return isUnclassifiedStreet(feature.properties);
+      return isUnclassifiedStreet(feature.properties) &&
+        (stadtwikiFilters.length === 0 || stadtwikiFilters.includes(feature.properties.stadtwikiGroup));
     }
 
     if (!showAllStreets && !person) return false;

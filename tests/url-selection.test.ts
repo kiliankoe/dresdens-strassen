@@ -18,7 +18,7 @@ import {
 const BASE_URL = "https://example.com/maps/dresden";
 const MODES: ViewMode[] = [
   "gender", "era", "germany", "foreign", "nature", "landmarks", "history",
-  "villages", "unclassified",
+  "villages", "routes", "unclassified",
 ];
 
 function selection(
@@ -35,6 +35,8 @@ function selection(
       placeFilters: [],
       natureFilters: [],
       themeFilters: [],
+      routeFilters: [],
+      stadtwikiFilters: [],
       ...filters,
     },
     streetId,
@@ -88,6 +90,8 @@ describe("URL selection codec", () => {
       placeFilters: ["Sachsen-Anhalt", "Łódź & Österreich + Česko / 50%? #=", "東京"],
       natureFilters: ["Bäume & Sträucher", "Vögel (groß/klein) + 100%", "🌲"],
       themeFilters: ["Berge & Felsen", "Mythen, Sagen & Werke", "⛰️"],
+      routeFilters: ["ÖRW", "Straba-Gleis"],
+      stadtwikiFilters: ["found", "missing"],
     }, "00008");
     const url = new URL(getUrlForSelection(BASE_URL, value));
 
@@ -105,6 +109,8 @@ describe("URL selection codec", () => {
       placeFilters: ["Sachsen"],
       natureFilters: ["Vögel"],
       themeFilters: ["Bergbau"],
+      routeFilters: ["ÖRW"],
+      stadtwikiFilters: ["missing"],
       showAllStreets: true,
     }).filters;
     const before = structuredClone(filters);
@@ -120,6 +126,8 @@ describe("URL selection codec", () => {
       natureFilters: viewMode === "nature" ? ["Vögel"] : [],
       themeFilters:
         viewMode === "landmarks" || viewMode === "history" ? ["Bergbau"] : [],
+      routeFilters: viewMode === "routes" ? ["ÖRW"] : [],
+      stadtwikiFilters: viewMode === "unclassified" ? ["missing"] : [],
       showAllStreets: personView || placeView,
     });
     expect(filters).toEqual(before);
