@@ -135,7 +135,7 @@ export function parseGeoJSON(
         strIdent: raw.str_ident,
         name: raw.strasse,
         nameShort: raw.strasse_kurz,
-        routeCode: getRouteCode(raw.strasse) ?? null,
+        routeCode: getRouteCode(raw.strasse, raw.str_ident) ?? null,
         taxonomyColor: COLORS.neutral,
         stadtwikiGroup: getStadtwikiGroup(raw.strasse),
         person: hasPerson ? raw.person : null,
@@ -182,6 +182,18 @@ const DESCRIPTIVE_LOCATION_NAME =
   /^(am|an (der|dem|den)|auf (der|dem|den)|bei(m| (der|dem|den))?|im|in (der|dem|den)|zum|zur|hinter( (der|dem|den))?|vor( (der|dem|den))?|über( (der|dem|den))?|unter( (der|dem|den))?|zwischen|gegenüber|entlang|durch)(\s|$)/i;
 
 const TRAM_TRACK_CODE = "Straba-Gleis";
+const PARK_ROUTE_CODE = "Großer Garten";
+// Park paths from the city directory, plus Tiergartenstraße along the park edge.
+const GROSSER_GARTEN_ROUTE_IDS = new Set([
+  "10006", // Hauptallee
+  "10007", // Tiergartenstraße
+  "10019", // Querallee
+  "10020", // Fürstenallee
+  "10303", // Herkulesallee
+  "10304", // Südallee
+  "10309", // Friedrich-Bouché-Weg
+  "10310", // Georg-Starcke-Weg
+]);
 const NAMED_BRIDGES = new Set([
   "Albertbrücke", "Augustusbrücke", "Carolabrücke", "Flügelwegbrücke",
   "Kleine Marienbrücke", "Löbtauer Brücke", "Loschwitzer Brücke", "Marienbrücke",
@@ -197,10 +209,12 @@ export const ROUTE_COLORS = {
   [TRAM_TRACK_CODE]: "#c2458b",
   Bergbahnen: "#a74539",
   Brücken: "#586b27",
+  [PARK_ROUTE_CODE]: "#647d32",
 };
 export const ROUTE_CODES = Object.keys(ROUTE_COLORS);
 
-export function getRouteCode(name: string): string | undefined {
+export function getRouteCode(name: string, streetId?: string): string | undefined {
+  if (streetId && GROSSER_GARTEN_ROUTE_IDS.has(streetId)) return PARK_ROUTE_CODE;
   if (name.toLowerCase().startsWith(`${TRAM_TRACK_CODE.toLowerCase()}-`)) {
     return TRAM_TRACK_CODE;
   }

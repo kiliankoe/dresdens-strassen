@@ -260,17 +260,18 @@ describe("routes and unclassified streets", () => {
     expect(found).toContain("Grenzweg (SW)");
   });
 
+
   test("limits Verkehrswege to the selected route groups", () => {
     const filtered = filterFeatures(parsed, false, "routes", "all", [], "all", [], [], [], ["BAB", "Straba-Gleis"]);
-    const codes = listStreets(filtered.features).map(({ name }) => getRouteCode(name));
+    const codes = listStreets(filtered.features).map(({ routeCode }) => routeCode);
     expect(new Set(codes)).toEqual(new Set(["BAB", "Straba-Gleis"]));
   });
   test("puts route prefixes in their own view, outside the unclassified view", () => {
     const routes = listStreets(filterFeatures(parsed, false, "routes", "all", [], "all", []).features);
     const unclassified = listStreets(filterFeatures(parsed, false, "unclassified", "all", [], "all", []).features);
-    expect(new Set(routes.map(({ name }) => getRouteCode(name))))
-      .toEqual(new Set(["BL", "ÖFW", "BAB", "ÖW", "ÖRW", "WW", "Straba-Gleis", "Bergbahnen", "Brücken"]));
-    expect(unclassified.every(({ name }) => !getRouteCode(name))).toBe(true);
+    expect(routes.length).toBeGreaterThan(0);
+    expect(routes.every(({ routeCode }) => routeCode !== null && Object.hasOwn(ROUTE_COLORS, routeCode))).toBe(true);
+    expect(unclassified.every(({ routeCode }) => !routeCode)).toBe(true);
     expect(getRouteCode("öw  1 - Cossebaude")).toBe("ÖW");
     expect(getRouteCode("Blumenstraße")).toBeUndefined();
     expect(getRouteCode("Straba-Gleis-Hellerau")).toBe("Straba-Gleis");
@@ -289,7 +290,7 @@ describe("street trivia links", () => {
   test("omits Stadtwiki links for every Verkehrswege group", () => {
     const routes = filterFeatures(parsed, false, "routes", "all", [], "all", []);
     const examples = new Map(routes.features.map(({ properties }) => [properties.routeCode, properties]));
-    expect(examples.size).toBe(9);
+    expect(examples.size).toBe(Object.keys(ROUTE_COLORS).length);
     for (const { strIdent } of examples.values()) {
       expect(renderStreet(strIdent)).not.toContain("stadtwikidd.de");
     }
