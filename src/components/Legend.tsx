@@ -45,8 +45,7 @@ interface LegendProps {
   foreignCounts: Record<string, number>;
   natureCounts: Record<string, number>;
   themeCounts: Record<ThemeViewMode, Record<string, number>>;
-  unclassifiedStreets: StreetProperties[];
-  villageStreets: StreetProperties[];
+  listedStreets: StreetProperties[];
   selectedStreetId: string | null;
   onStreetSelect: (street: StreetProperties) => void;
   onAboutClick: () => void;
@@ -69,8 +68,7 @@ export function Legend({
   foreignCounts,
   natureCounts,
   themeCounts,
-  unclassifiedStreets,
-  villageStreets,
+  listedStreets,
   selectedStreetId,
   onStreetSelect,
   onAboutClick,
@@ -78,7 +76,7 @@ export function Legend({
   const [isExpanded, setIsExpanded] = useState(getInitialExpandedState);
   const isVillageView = filters.viewMode === "villages";
   const activeThemeView = isThemeView(filters.viewMode) ? filters.viewMode : null;
-  const listedStreets = isVillageView ? villageStreets : unclassifiedStreets;
+  const hasStreetSummary = isVillageView || filters.viewMode === "unclassified";
 
   const sortedCategories = useMemo(() => {
     return Object.entries(CATEGORY_LABELS)
@@ -599,7 +597,7 @@ export function Legend({
                   </p>
                   <p className="legend-description">
                     Schutzgebietsgrenzen für {PROTECTED_VILLAGE_NAMES.size} der{" "}
-                    {villageStreets.length} Dorfkerne, keine historischen Ortsgrenzen.
+                    {listedStreets.length} Dorfkerne, keine historischen Ortsgrenzen.
                     Nicht zugeordnete Dorfkerne bleiben ohne Umriss.
                     Bei Straßenauswahl wird der zugehörige Umriss rot hervorgehoben.
                   </p>
@@ -625,28 +623,7 @@ export function Legend({
                   </p>
                 </div>
               )}
-              <div
-                className="unclassified-street-list"
-                aria-label={
-                  isVillageView
-                    ? "Straßen an alten Dorfkernen"
-                    : "Unklassifizierte Straßen"
-                }
-              >
-                {listedStreets.map((street) => (
-                  <button
-                    key={street.strIdent}
-                    type="button"
-                    className={`unclassified-street${
-                      selectedStreetId === street.strIdent ? " active" : ""
-                    }`}
-                    aria-pressed={selectedStreetId === street.strIdent}
-                    onClick={() => onStreetSelect(street)}
-                  >
-                    {street.name}
-                  </button>
-                ))}
-              </div>
+
             </section>
           )}
 
@@ -689,11 +666,8 @@ export function Legend({
             </section>
           )}
 
-          <section className="legend-section">
-            {filters.viewMode !== "unclassified" &&
-              filters.viewMode !== "villages" &&
-              filters.viewMode !== "nature" &&
-              !activeThemeView && (
+          {!hasStreetSummary && filters.viewMode !== "nature" && !activeThemeView && (
+            <section className="legend-section">
               <label className="legend-option">
                 <input
                   type="checkbox"
@@ -702,7 +676,35 @@ export function Legend({
                 />
                 <span>Alle Straßen anzeigen</span>
               </label>
+            </section>
+          )}
+
+          <section className="legend-section" aria-labelledby="legend-streets-title">
+            <h3 id="legend-streets-title">
+              Straßen {!hasStreetSummary && <span className="count">({listedStreets.length})</span>}
+            </h3>
+            {listedStreets.length === 0 ? (
+              <p className="legend-description">Keine Straßen für diese Auswahl.</p>
+            ) : (
+              <div className="legend-street-list">
+                {listedStreets.map((street) => (
+                  <button
+                    key={street.strIdent}
+                    type="button"
+                    className={`legend-street${
+                      selectedStreetId === street.strIdent ? " active" : ""
+                    }`}
+                    aria-pressed={selectedStreetId === street.strIdent}
+                    onClick={() => onStreetSelect(street)}
+                  >
+                    {street.name}
+                  </button>
+                ))}
+              </div>
             )}
+          </section>
+
+          <section className="legend-section">
             <fieldset className="theme-picker">
               <legend>Darstellung</legend>
               <div className="legend-toggle-group">

@@ -10,6 +10,8 @@ In dieser Ansicht markieren gestrichelte Umrisse zusätzlich **geschützte Dorfk
 
 Unter **Mehr → Landschaft & Wahrzeichen** und **Mehr → Stadtgeschichte** stehen thematische Zuordnungen: Berge & Felsen (etwa der Borsberg), Gebirge, Gewässer & Täler und Bauwerke & Anlagen bzw. Berufe & Handwerk, Kirche & Religion, Bergbau, Mythen, Sagen & Werke, Ereignisse & Ideale und Völker. Die Zuordnungen sind aus dem Straßennamen abgeleitet und stehen mit stabiler Straßen-ID in `src/lib/theme-data.ts`.
 
+Die Legende zeigt in jeder Ansicht eine scrollbare, alphabetische Liste der Straßen, die zu den aktuellen Filtern passen. Ein Klick wählt die Straße auf der Karte aus und öffnet ihre Details.
+
 Die aktuelle Ansicht, ihre Filter und die ausgewählte Straße stehen in der URL. Beispielsweise öffnet `?view=villages&street=13099` die Dorfkernansicht mit Altgorbitz. Straßen werden über ihre stabile ID referenziert. Links lassen sich teilen und neu laden; Zurück/Vorwärts stellt vorherige Auswahlen wieder her. Standardwerte werden weggelassen. Weitere Filter verwenden `gender`, `category`, `era`, `place`, `nature`, `theme` und `all=1`; Mehrfachauswahlen wiederholen den jeweiligen Parameter.
 
 Unter **Darstellung** in der Legende lässt sich zwischen **System**, **Hell** und **Dunkel** wechseln. Standardmäßig folgen Oberfläche und Basiskarte dem Betriebssystem. Die Auswahl wird lokal gespeichert und nicht über die URL geteilt; Filter, Kartenausschnitt und Straßenauswahl bleiben beim Wechsel erhalten.

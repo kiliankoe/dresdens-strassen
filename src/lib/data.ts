@@ -187,6 +187,18 @@ export function isUnclassifiedStreet(street: StreetProperties): boolean {
   );
 }
 
+export function listStreets(features: readonly StreetFeature[]): StreetProperties[] {
+  const byId = new Map<string, StreetProperties>();
+  for (const { properties } of features) {
+    if (!byId.has(properties.strIdent)) byId.set(properties.strIdent, properties);
+  }
+  return [...byId.values()].sort(
+    (first, second) =>
+      first.name.localeCompare(second.name, "de") ||
+      first.strIdent.localeCompare(second.strIdent),
+  );
+}
+
 export function filterFeatures(
   data: FeatureCollection<LineString | MultiLineString, StreetProperties>,
   showAllStreets: boolean,
