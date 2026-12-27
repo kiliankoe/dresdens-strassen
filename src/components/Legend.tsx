@@ -13,6 +13,7 @@ import type {
   PersonGender,
   StreetCategory,
   StreetProperties,
+  ThemeViewMode,
   ViewMode,
 } from "../lib/types";
 import {
@@ -22,7 +23,10 @@ import {
   ERA_LABELS,
   ERA_ORDER,
   getPlaceGroupColor,
+  isThemeView,
+  THEME_VIEW_LABELS,
 } from "../lib/types";
+import { getThemeGroupColor } from "../lib/theme-data";
 
 interface LegendProps {
   themePreference: ThemePreference;
@@ -40,6 +44,7 @@ interface LegendProps {
   germanyCounts: Record<string, number>;
   foreignCounts: Record<string, number>;
   natureCounts: Record<string, number>;
+  themeCounts: Record<ThemeViewMode, Record<string, number>>;
   unclassifiedStreets: StreetProperties[];
   villageStreets: StreetProperties[];
   selectedStreetId: string | null;
@@ -63,6 +68,7 @@ export function Legend({
   germanyCounts,
   foreignCounts,
   natureCounts,
+  themeCounts,
   unclassifiedStreets,
   villageStreets,
   selectedStreetId,
@@ -71,6 +77,7 @@ export function Legend({
 }: LegendProps) {
   const [isExpanded, setIsExpanded] = useState(getInitialExpandedState);
   const isVillageView = filters.viewMode === "villages";
+  const activeThemeView = isThemeView(filters.viewMode) ? filters.viewMode : null;
   const listedStreets = isVillageView ? villageStreets : unclassifiedStreets;
 
   const sortedCategories = useMemo(() => {
@@ -132,6 +139,22 @@ export function Legend({
     [natureCounts],
   );
 
+  const sortedThemeGroups = useMemo(
+    () =>
+      Object.entries(activeThemeView ? themeCounts[activeThemeView] : {})
+        .filter(([, count]) => count > 0)
+        .sort(
+          ([firstGroup, firstCount], [secondGroup, secondCount]) =>
+            secondCount - firstCount ||
+            firstGroup.localeCompare(secondGroup, "de"),
+        ),
+    [activeThemeView, themeCounts],
+  );
+  const allThemeCount = sortedThemeGroups.reduce(
+    (total, [, count]) => total + count,
+    0,
+  );
+
   const allCategoryCount = Object.values(categoryCounts).reduce(
     (total, count) => total + count,
     0,
@@ -170,8 +193,15 @@ export function Legend({
         mode === "nature" && mode === filters.viewMode
           ? filters.natureFilters
           : [],
+      themeFilters:
+        isThemeView(mode) && mode === filters.viewMode
+          ? filters.themeFilters
+          : [],
       showAllStreets:
-        mode === "unclassified" || mode === "nature" || mode === "villages"
+        mode === "unclassified" ||
+        mode === "nature" ||
+        mode === "villages" ||
+        isThemeView(mode)
           ? false
           : filters.showAllStreets,
     });
@@ -225,6 +255,18 @@ export function Legend({
     onFilterChange({ ...filters, natureFilters: [] });
   };
 
+  const handleThemeChange = (themeGroup: string) => {
+    const themeFilters = filters.themeFilters.includes(themeGroup)
+      ? filters.themeFilters.filter((selected) => selected !== themeGroup)
+      : [...filters.themeFilters, themeGroup];
+
+    onFilterChange({ ...filters, themeFilters });
+  };
+
+  const handleAllThemeChange = () => {
+    onFilterChange({ ...filters, themeFilters: [] });
+  };
+
   const handleShowAllChange = (show: boolean) => {
     onFilterChange({ ...filters, showAllStreets: show });
   };
@@ -275,7 +317,7 @@ export function Legend({
             </div>
             <details className="legend-more" open={isVillageView || undefined}>
               <summary
-                className={`toggle-button ${filters.viewMode === "nature" || isVillageView || filters.viewMode === "unclassified" ? "active" : ""}`}
+                className={`toggle-button ${filters.viewMode === "nature" || activeThemeView || isVillageView || filters.viewMode === "unclassified" ? "active" : ""}`}
                 aria-disabled={isVillageView || undefined}
                 onClick={(event) => {
                   if (isVillageView) event.preventDefault();
@@ -291,6 +333,16 @@ export function Legend({
                 >
                   Tiere & Pflanzen
                 </button>
+                {(Object.keys(THEME_VIEW_LABELS) as ThemeViewMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`toggle-button ${filters.viewMode === mode ? "active" : ""}`}
+                    onClick={() => handleViewModeChange(mode)}
+                  >
+                    {THEME_VIEW_LABELS[mode]}
+                  </button>
+                ))}
                 <button
                   type="button"
                   className={`toggle-button ${isVillageView ? "active" : ""}`}
@@ -486,6 +538,38 @@ export function Legend({
                 ))}
               </div>
             </section>
+          ) : activeThemeView ? (
+            <section className="legend-section">
+              <h3>{THEME_VIEW_LABELS[activeThemeView]}</h3>
+              <div className="legend-options">
+                <label className="legend-option">
+                  <input
+                    type="checkbox"
+                    checked={filters.themeFilters.length === 0}
+                    onChange={handleAllThemeChange}
+                  />
+                  <span>
+                    Alle <span className="count">({allThemeCount})</span>
+                  </span>
+                </label>
+                {sortedThemeGroups.map(([group, count]) => (
+                  <label key={group} className="legend-option">
+                    <input
+                      type="checkbox"
+                      checked={filters.themeFilters.includes(group)}
+                      onChange={() => handleThemeChange(group)}
+                    />
+                    <span
+                      className="color-indicator"
+                      style={{ backgroundColor: getThemeGroupColor(group) }}
+                    />
+                    <span>
+                      {group} <span className="count">({count})</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </section>
           ) : (
             <section className="legend-section">
               <h3>{isVillageView ? "Alte Dorfkerne" : "Unklassifiziert"}</h3>
@@ -569,6 +653,7 @@ export function Legend({
           {filters.viewMode !== "germany" &&
             filters.viewMode !== "foreign" &&
             filters.viewMode !== "nature" &&
+            !activeThemeView &&
             filters.viewMode !== "villages" &&
             filters.viewMode !== "unclassified" && (
             <section className="legend-section">
@@ -607,7 +692,8 @@ export function Legend({
           <section className="legend-section">
             {filters.viewMode !== "unclassified" &&
               filters.viewMode !== "villages" &&
-              filters.viewMode !== "nature" && (
+              filters.viewMode !== "nature" &&
+              !activeThemeView && (
               <label className="legend-option">
                 <input
                   type="checkbox"

@@ -3,7 +3,13 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection, LineString, MultiLineString } from "geojson";
 import type { StreetProperties, ViewMode } from "../lib/types";
-import { COLORS, ERA_COLORS, getPlaceGroupColor } from "../lib/types";
+import {
+  COLORS,
+  ERA_COLORS,
+  getPlaceGroupColor,
+  isThemeView,
+} from "../lib/types";
+import { getThemeGroupColor } from "../lib/theme-data";
 import villageBoundaryDataUrl from "../../data/village-boundaries.json?url";
 import {
   VILLAGE_BOUNDARY_ATTRIBUTION,
@@ -26,12 +32,14 @@ interface MapProps {
   viewMode: ViewMode;
   placeGroups: string[];
   natureGroups: string[];
+  themeGroups: string[];
 }
 
 function getLineColorExpression(
   viewMode: ViewMode,
   placeGroups: string[],
   natureGroups: string[],
+  themeGroups: string[],
 ): maplibregl.ExpressionSpecification {
   if (viewMode === "gender") {
     return [
@@ -58,6 +66,16 @@ function getLineColorExpression(
       "match",
       ["get", "natureGroup"],
       ...natureGroups.flatMap((group) => [group, getPlaceGroupColor(group)]),
+      COLORS.neutral,
+    ] as unknown as maplibregl.ExpressionSpecification;
+  }
+
+  if (isThemeView(viewMode)) {
+    if (themeGroups.length === 0) return ["literal", COLORS.neutral];
+    return [
+      "match",
+      ["get", "themeGroup"],
+      ...themeGroups.flatMap((group) => [group, getThemeGroupColor(group)]),
       COLORS.neutral,
     ] as unknown as maplibregl.ExpressionSpecification;
   }
@@ -114,6 +132,7 @@ export function Map({
   viewMode,
   placeGroups,
   natureGroups,
+  themeGroups,
 }: MapProps) {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -150,7 +169,7 @@ export function Map({
     instance.setPaintProperty(
       "streets-line",
       "line-color",
-      getLineColorExpression(viewMode, placeGroups, natureGroups),
+      getLineColorExpression(viewMode, placeGroups, natureGroups, themeGroups),
     );
     const selectedVillage = data.features.find(
       (feature) => feature.properties.strIdent === selectedStreetId,
@@ -310,7 +329,7 @@ export function Map({
 
   useEffect(() => {
     updateMap();
-  }, [data, selectedStreetId, viewMode, placeGroups, natureGroups]);
+  }, [data, selectedStreetId, viewMode, placeGroups, natureGroups, themeGroups]);
 
   return <div ref={mapContainer} className="map-container" />;
 }

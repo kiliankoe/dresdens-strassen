@@ -3,6 +3,7 @@
 import {
   CATEGORY_LABELS,
   ERA_LABELS,
+  isThemeView,
   type FilterState,
   type PersonGender,
   type ViewMode,
@@ -19,13 +20,16 @@ const VIEW_MODES: Record<ViewMode, true> = {
   germany: true,
   foreign: true,
   nature: true,
+  landmarks: true,
+  history: true,
   villages: true,
   unclassified: true,
 };
 
 const GENDERS: Record<PersonGender, true> = { female: true, male: true };
 const MANAGED_KEYS = [
-  "view", "street", "gender", "category", "era", "place", "nature", "all",
+  "view", "street", "gender", "category", "era", "place", "nature", "theme",
+    "all",
 ];
 const CHANGE_EVENT = "dresdens-strassen:url-selection-change";
 
@@ -67,6 +71,7 @@ export function readUrlSelection(search: string): UrlSelection {
       eraFilter: enumValue(ERA_LABELS, params.get("era")) ?? "all",
       placeFilters: textList(params.getAll("place")),
       natureFilters: textList(params.getAll("nature")),
+      themeFilters: textList(params.getAll("theme")),
     },
     streetId: streetIdValue(params.get("street")),
   };
@@ -83,6 +88,7 @@ export function getActiveFilters(filters: FilterState): FilterState {
     categoryFilters: isPersonView ? filters.categoryFilters : [],
     placeFilters: isPlaceView ? filters.placeFilters : [],
     natureFilters: viewMode === "nature" ? filters.natureFilters : [],
+    themeFilters: isThemeView(viewMode) ? filters.themeFilters : [],
     showAllStreets: isPersonView || isPlaceView ? filters.showAllStreets : false,
   };
 }
@@ -112,6 +118,9 @@ export function getUrlForSelection(
   }
   for (const nature of textList(filters.natureFilters)) {
     params.append("nature", nature);
+  }
+  for (const theme of textList(filters.themeFilters)) {
+    params.append("theme", theme);
   }
   if (filters.showAllStreets) params.append("all", "1");
   return url.href;
