@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
   filterFeatures,
+  listStreets,
   parseGeoJSON,
   type WFSGeoJSON,
 } from "../src/lib/data.ts";
@@ -30,6 +31,26 @@ function feature(
     },
   };
 }
+
+test("lists filtered streets alphabetically, once per ID rather than per segment or name", () => {
+  const data = parseGeoJSON({
+    type: "FeatureCollection",
+    features: [
+      feature("14380", "Amselgrund"),
+      feature("07045", "Amselsteg"),
+      feature("04043", "Amselweg"),
+      feature("04043", "Amselweg"),
+      feature("06114", "Eichhörnchenweg"),
+      feature("10137", "Amselweg"),
+    ].reverse(),
+  });
+  const visible = filterFeatures(data, false, "nature", "all", [], "all", [], ["Vögel"]);
+
+  expect(listStreets(visible.features).map(({ strIdent }) => strIdent)).toEqual([
+    "14380", "07045", "04043", "10137",
+  ]);
+  expect(visible.features).toHaveLength(5);
+});
 
 describe("village annotations", () => {
   test.each([

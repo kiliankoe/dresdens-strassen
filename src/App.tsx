@@ -15,7 +15,7 @@ import { Legend } from "./components/Legend";
 import { Map } from "./components/Map";
 import {
   filterFeatures,
-  isUnclassifiedStreet,
+  listStreets,
   parseGeoJSON,
   type WFSGeoJSON,
 } from "./lib/data";
@@ -280,20 +280,10 @@ function App() {
     [themeCounts],
   );
 
-  const { unclassifiedStreets, villageStreets } = useMemo(() => {
-    const streets = (allData?.features ?? [])
-      .map((feature) => feature.properties)
-      .sort(
-        (firstStreet, secondStreet) =>
-          firstStreet.name.localeCompare(secondStreet.name, "de") ||
-          firstStreet.strIdent.localeCompare(secondStreet.strIdent),
-      );
-
-    return {
-      unclassifiedStreets: streets.filter(isUnclassifiedStreet),
-      villageStreets: streets.filter((street) => street.villageName),
-    };
-  }, [allData]);
+  const listedStreets = useMemo(
+    () => listStreets(filteredData?.features ?? []),
+    [filteredData],
+  );
 
 
   const handleStreetClick = (properties: StreetProperties | null) => {
@@ -349,8 +339,7 @@ function App() {
         foreignCounts={foreignCounts}
         natureCounts={natureCounts}
         themeCounts={themeCounts}
-        unclassifiedStreets={unclassifiedStreets}
-        villageStreets={villageStreets}
+        listedStreets={listedStreets}
         selectedStreetId={selectedStreet?.strIdent ?? null}
         onStreetSelect={handleStreetClick}
         onAboutClick={() => setIsAboutOpen(true)}

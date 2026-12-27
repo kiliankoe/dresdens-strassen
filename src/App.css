@@ -121,7 +121,7 @@
   color: var(--color-text-secondary);
 }
 
-.unclassified-street-list {
+.legend-street-list {
   display: flex;
   flex-direction: column;
   max-height: 20rem;
@@ -131,7 +131,8 @@
   border-radius: var(--radius);
 }
 
-.unclassified-street {
+.legend-street {
+  flex-shrink: 0;
   width: 100%;
   padding: 0.5rem 0.625rem;
   background: transparent;
@@ -143,16 +144,16 @@
   cursor: pointer;
 }
 
-.unclassified-street:last-child {
+.legend-street:last-child {
   border-bottom: 0;
 }
 
-.unclassified-street:hover,
-.unclassified-street.active {
+.legend-street:hover,
+.legend-street.active {
   background: var(--color-bg-muted);
 }
 
-.unclassified-street:focus-visible {
+.legend-street:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
