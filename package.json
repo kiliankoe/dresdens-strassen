@@ -16,7 +16,7 @@
     "refresh:village-boundaries": "node --experimental-strip-types scripts/refresh-village-boundaries.ts",
     "refresh:stadtwiki": "node scripts/refresh-stadtwiki.mjs",
     "refresh:classification-candidates": "sh scripts/refresh-classification-candidates.sh",
-    "test": "node --experimental-strip-types --test tests/format-streets.test.ts && vitest run tests/person-data.test.ts tests/place-data.test.ts tests/theme-data.test.ts tests/place-evidence.test.ts tests/village-boundaries.test.ts tests/village-boundary-layer.test.ts tests/url-selection.test.ts tests/theme.test.ts tests/map-theme.test.ts"
+    "test": "node --experimental-strip-types --test tests/format-streets.test.ts tests/stadtwiki-list.test.mjs && vitest run tests/person-data.test.ts tests/place-data.test.ts tests/theme-data.test.ts tests/place-evidence.test.ts tests/village-boundaries.test.ts tests/village-boundary-layer.test.ts tests/url-selection.test.ts tests/theme.test.ts tests/map-theme.test.ts"
   },
   "dependencies": {
     "maplibre-gl": "^5.15.0",

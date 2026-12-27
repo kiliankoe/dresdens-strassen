@@ -250,11 +250,13 @@ describe("routes and unclassified streets", () => {
     expect(all).not.toContain("legend-street-list");
     expect(all).not.toContain("Stadtwiki offen");
     const missing = renderGroups("?view=unclassified&wiki=missing");
-    expect(missing).toContain("1.Steinweg");
+    expect(missing).toContain("Einsteinstraße (Trachau)");
+    expect(missing).not.toContain("1.Steinweg");
     expect(missing).not.toContain("Grenzweg (SW)");
     expect(missing).not.toContain("Frankenbergstraße");
     const found = renderGroups("?view=unclassified&wiki=found");
     expect(found).toContain("Frankenbergstraße");
+    expect(found).toContain("1.Steinweg");
     expect(found).toContain("Grenzweg (SW)");
   });
 
@@ -293,15 +295,23 @@ describe("street trivia links", () => {
       expect(renderStreet(strIdent)).not.toContain("stadtwikidd.de");
     }
   });
-  test("links to the checked article, including district titles and redirects", () => {
+  test("links to the street list’s targets, including district titles and redirects", () => {
     expect(getStadtwikiTitle("Badstraße (LB)")).toBe("Badstraße (Langebrück)");
+    expect(getStadtwikiTitle("1.Steinweg")).toBe("1. Steinweg");
+    expect(getStadtwikiTitle("Straße des 17.Juni")).toBe("Straße des 17. Juni");
+    expect(getStadtwikiTitle("Emanuel-Goldberg-Platz")).toBe("Emanuel-Goldberg-Platz");
+    expect(getStadtwikiTitle("Dorfstraße (CB)")).toBe("Dorfstraße (Gohlis)");
+    expect(getStadtwikiTitle("Dorfstraße")).toBe("Dorfstraße (Niedersedlitz)");
+    expect(getStadtwikiTitle("Hornweg (SW)")).toBe("Hornweg");
+    expect(getStadtwikiTitle("Augustusweg (Trachau)")).toBe("Augustusweg");
     expect(renderStreet("13012")).toContain("/wiki/Frankenbergstra%C3%9Fe");
     expect(getStreetTriviaLink({ name: "Hellersiedlung Weg A", placeEvidence: null }).url)
-      .toBe("https://www.stadtwikidd.de/wiki/Hellersiedlung_Weg_A-N");
+      .toBe("https://www.stadtwikidd.de/wiki/Hellersiedlung_Weg_A");
   });
 
   test("distinguishes a checked miss from an unresolved lookup", () => {
-    expect(getStadtwikiTitle("1.Steinweg")).toBeNull();
+    expect(getStadtwikiTitle("Einsteinstraße (Trachau)")).toBeNull();
+    expect(getStadtwikiTitle("Kraftwerk Mitte")).toBeNull();
     expect(getStadtwikiTitle("Grenzweg (SW)")).toBe("Grenzweg (Weißig)");
     expect(getStadtwikiTitle("Nicht geprüfte Teststraße")).toBeUndefined();
   });
@@ -322,7 +332,7 @@ describe("street trivia links", () => {
     );
   });
 
-  test.each(["14170", "14323", "14069", "13019", "00118"])(
+  test.each(["03107", "03117", "03119"])(
     "offers a search without claiming an article exists for %s",
     (id) => {
       const properties = street(id);
@@ -346,9 +356,9 @@ describe("street trivia links", () => {
     expect(parsedUrl.hash).toBe("");
   });
 
-  test("does not treat a general naming overview as a street article", () => {
+  test("prefers a street article from the list to a general naming overview", () => {
     expect(new URL(getStreetTriviaLink(street("09264")).url).pathname).toBe(
-      "/wiki/Spezial:Suche",
+      "/wiki/Reichenhaller_Stra%C3%9Fe",
     );
   });
 
@@ -366,7 +376,7 @@ describe("place links in street details", () => {
   test.each([
     ["11294", "Brixen", "Brixener_Stra%C3%9Fe", "Brixen"],
     ["09319", "Bregenz", "Bregenzer_Weg", "Bregenz"],
-    ["13014", "Döhlen", null, "D%C3%B6hlen_(Freital)"],
+    ["13014", "Döhlen", "D%C3%B6hlener_Stra%C3%9Fe", "D%C3%B6hlen_(Freital)"],
     ["13016", "Vorwerk Reisewitz", "Reisewitzer_Stra%C3%9Fe", "Dresden"],
   ])("shows only the street and place links for %s", (id, place, stadtwikiTitle, wikipediaTitle) => {
     const html = renderStreet(id);
